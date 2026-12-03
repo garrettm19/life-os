@@ -89,6 +89,8 @@ test('a routine that keeps records lists its last five, newest first; a checklis
   // Opened from its habit bar, as a user does.
   const openFromProgress = async (title: string) => {
     await page.goto('/review');
+    // The habit bars first, so the count below sees "Show all" when the card has one.
+    await expect(page.getByTestId('habit-bar').first()).toBeAttached();
     const all = page.getByRole('button', { name: /^Show all \d+ habits$/ });
     if (await all.count()) await all.click();
     await page.getByRole('button', { name: new RegExp(`^${title}(, optional)?:`) }).click();
