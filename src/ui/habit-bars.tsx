@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import type { HabitRow } from '../domain/progress';
 import { LinkButton, styles } from './components';
+import { PressableScale } from './motion';
 import { fonts, palette, type } from './theme';
 
 // Each routine's completion in the range as a horizontal bar: required habits most done first, so
@@ -13,11 +15,13 @@ const SHOWN = 6;
 
 function Bar({ row }: { row: HabitRow }) {
   return (
-    <View
+    <PressableScale
       testID="habit-bar"
-      accessible
+      accessibilityRole="button"
       accessibilityLabel={`${row.title}${row.optional ? ', optional' : ''}: done on ${row.done} of ${row.due} day${row.due === 1 ? '' : 's'}, ${row.share}%`}
-      style={{ gap: 6, paddingVertical: 4 }}>
+      accessibilityHint="Opens this routine's history."
+      onPress={() => router.push({ pathname: '/routine', params: { id: row.routineId } })}
+      style={{ gap: 6, paddingVertical: 4, minHeight: 44, justifyContent: 'center' }}>
       <View style={[styles.spread, { gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start' }]}>
         <Text style={{ ...type.item, fontSize: 14, lineHeight: 19, flexShrink: 1 }}>
           {row.title}
@@ -53,7 +57,7 @@ function Bar({ row }: { row: HabitRow }) {
           />
         )}
       </View>
-    </View>
+    </PressableScale>
   );
 }
 

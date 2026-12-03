@@ -4,6 +4,10 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Added
+
+- A History page for one routine, from the History button in its editor on Programs or by tapping its bar on Progress: its schedule, how many days it was done in the last 4 weeks, 12 weeks or year (the same count as the habit bar), and a month calendar of done and skipped days that opens any day on Today. It only reads; nothing is saved by opening it.
+
 ## 1.5.0 - 2026-11-21
 
 A calmer, more forgiving daily loop: an open yesterday can be finished from Today, the Day Clear streak has a month calendar, times can be typed as they are said, backups and setup take one tap, Progress no longer dips mid-week or shows a miss louder than a win, paused routines fold away on Programs, and saved records stay true through edits, unit changes and deletions. The saved data format is unchanged (version 5).

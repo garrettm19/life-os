@@ -55,6 +55,7 @@ export function DayGrid<T extends { date: string }>({
   label,
   halo,
   hint,
+  inert,
 }: {
   /** Monday first; null leaves a day's column empty (before a month's first day, after its last). */
   days: (T | null)[];
@@ -67,6 +68,8 @@ export function DayGrid<T extends { date: string }>({
   halo?: (day: T) => ColorValue | null;
   /** What a tap does, for VoiceOver, when it is not selecting the day to show below. */
   hint?: string;
+  /** A day shown but not tappable (a day still to come): it keeps its mark and label, no action. */
+  inert?: (day: T) => boolean;
 }) {
   const rows = weekRows(days);
   return (
@@ -92,6 +95,23 @@ export function DayGrid<T extends { date: string }>({
             // The rest of this week: an empty column, nothing to tap.
             if (!d) return <View key={`later-${i}`} style={{ flex: 1, minHeight: 44 }} />;
             const cell = look(d);
+            if (inert?.(d))
+              return (
+                <View
+                  key={d.date}
+                  testID={testID(d)}
+                  {...(label
+                    ? { accessible: true, accessibilityLabel: label(d) }
+                    : { accessible: false, focusable: false })}
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Mark cell={cell} on={false} halo={halo?.(d) ?? null} />
+                </View>
+              );
             const on = d.date === selected;
             const access = label
               ? {

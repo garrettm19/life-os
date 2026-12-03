@@ -152,7 +152,7 @@ export function MonthCalendar({
   );
 }
 
-function Arrow({
+export function Arrow({
   label,
   disabled,
   flip,
