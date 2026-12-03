@@ -168,7 +168,9 @@ export function TodayHero({
           borderRadius: radius.card,
           paddingHorizontal: 18,
           paddingTop: 16,
-          paddingBottom: 16,
+          // 4 pt under the progress bar buys back most of the height the This week link's own target
+          // takes beside a one-line headline.
+          paddingBottom: 12,
           gap: 12,
           overflow: 'hidden',
         },
@@ -182,16 +184,15 @@ export function TodayHero({
         style={{
           flexDirection: 'row',
           alignItems: 'flex-start',
-          // The target reaches into the card's corner; the 2 pt keeps it off the Finish line's.
-          marginTop: -10,
+          // The 44 pt target starts at the card's top edge, so a one-line headline adds little height.
+          marginTop: -16,
           marginRight: -10,
-          marginBottom: finish ? 2 : 0,
         }}>
         <View
           accessible
           accessibilityRole="header"
           accessibilityLabel={leadLabel(lead)}
-          style={{ gap: 2, flex: 1, paddingTop: 10 }}>
+          style={{ gap: 2, flex: 1, paddingTop: 16 }}>
           {cleared ? (
             <View style={{ alignItems: 'flex-start' }}>
               <ClearedTitle animate={celebrate} align="left">
@@ -257,7 +258,8 @@ export function TodayHero({
             flexDirection: 'row',
             alignItems: 'center',
             // The 44 pt targets reach into the card's gaps, so the line takes a note's height.
-            marginTop: -14,
+            // Its target begins where the This week link's ends (the gap above is 12 pt).
+            marginTop: -12,
             marginBottom: -14,
             marginRight: -12,
           }}>
