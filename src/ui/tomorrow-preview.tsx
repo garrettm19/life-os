@@ -96,7 +96,7 @@ export function TomorrowPreview({ now }: { now: Date }) {
             {preview.items.some((i) => i.kind === 'timed') || !areas.timed
               ? ''
               : 'Timed sessions appear once tomorrow is planned. '}
-            <Link href="/week" dismissTo style={{ color: palette.label, ...fonts.semibold }}>
+            <Link href="/week" style={{ color: palette.label, ...fonts.semibold }}>
               Open the week
             </Link>
           </Text>

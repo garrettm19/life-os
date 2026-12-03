@@ -266,8 +266,9 @@ export function TodayHero({
         style={{ paddingVertical: 2 }}>
         <WeekStrip days={week} size={32} standalone={false} />
       </PressableScale>
-      {/* Week is a screen, not a tab: this link in the card's corner opens it, adding no row. */}
-      <Link href="/week" dismissTo asChild accessibilityLabel="This week">
+      {/* Week is a screen, not a tab: this link in the card's corner opens it on top of Today, so
+          Back returns here. It adds no row. */}
+      <Link href="/week" asChild accessibilityLabel="This week">
         <PressableScale
           accessibilityRole="link"
           containerStyle={{ position: 'absolute', top: 4, right: 8 }}

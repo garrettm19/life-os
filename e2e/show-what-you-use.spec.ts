@@ -63,6 +63,17 @@ test('three tabs, and Week opens from This week on Today', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'This week', exact: true })).toBeVisible();
 });
 
+test('Week opens on top of Today and Back returns to it', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toBeVisible();
+  // Opened from a tab's screen, Week is a page on top of it: Back, not Settings.
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'This week', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toHaveCount(0);
+});
+
 test('with only habits and a rotation, no optional area shows', async ({ page }) => {
   await seed(page, state(), { clock: NOW, route: '/review' });
   await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();

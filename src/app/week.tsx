@@ -373,6 +373,8 @@ export default function WeekScreen() {
   return (
     <Page
       title="This week"
+      // Week is a screen on top of Today, not a tab: Back leaves it, as on Settings.
+      back
       // Dates only after saved data loads: the static web render and the first client render must
       // match, and the build date is not today.
       top={<Text style={styles.label}>{`${shortDate(dates[0])} – ${shortDate(dates[6])}`}</Text>}>
