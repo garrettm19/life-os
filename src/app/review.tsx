@@ -25,6 +25,7 @@ import {
 import { StatTile } from '../ui/stat-tile';
 import { palette, type } from '../ui/theme';
 import { ThisWeek } from '../ui/this-week';
+import { useAreas } from '../ui/use-areas';
 import { useToday } from '../ui/use-today';
 
 const RANGE_OPTIONS = PROGRESS_RANGES.map((r) => [r.value, r.label] as const);
@@ -45,16 +46,26 @@ export default function ProgressScreen() {
   // Pure and cached per saved state, range and day: switching ranges back and forth is free.
   const data = useMemo(() => progressOf(state, range, today), [state, range, today]);
   const { window } = data;
+  // An area with no active routine shows none of its cards or tiles; its records stay saved.
+  const areas = useAreas();
+  const weight = areas.weight ? data.weight : null;
+  const study = areas.study ? data.study : null;
+  const jobs = areas.career ? data.jobs : null;
+  const money = areas.money ? data.money : null;
+  const trading = areas.trading ? data.trading : null;
+  const tiles = data.tiles.filter(
+    (t) => (t.id !== 'study' || areas.study) && (t.id !== 'trading' || areas.trading),
+  );
   // How to read a chart is said once, above the first chart, not on every card.
   const charted = [
     data.consistency,
-    data.weight,
+    weight,
     data.strength,
-    data.study,
+    study,
     data.cardio,
-    data.jobs,
-    data.money,
-    data.trading,
+    jobs,
+    money,
+    trading,
   ].some((card) => card?.state === 'chart');
   return (
     <Page title="Progress">
@@ -70,7 +81,7 @@ export default function ProgressScreen() {
         </Text>
       </View>
       <View testID="kpi-row" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {data.tiles.map((tile) => (
+        {tiles.map((tile) => (
           <StatTile key={tile.id} tile={tile} />
         ))}
       </View>
@@ -80,13 +91,13 @@ export default function ProgressScreen() {
         </Text>
       )}
       {data.consistency && <ConsistencyCard card={data.consistency} />}
-      {data.weight && <WeightCard card={data.weight} />}
+      {weight && <WeightCard card={weight} />}
       {data.strength && <StrengthCard card={data.strength} />}
-      {data.study && <StudyCard card={data.study} />}
+      {study && <StudyCard card={study} />}
       {data.cardio && <CardioCard card={data.cardio} window={window} />}
-      {data.jobs && <JobsCard card={data.jobs} />}
-      {data.money && <MoneyCard card={data.money} />}
-      {data.trading && <TradingCard card={data.trading} />}
+      {jobs && <JobsCard card={jobs} />}
+      {money && <MoneyCard card={money} />}
+      {trading && <TradingCard card={trading} />}
       {data.habits && <HabitsCard card={data.habits} />}
       <ThisWeek today={today} />
     </Page>

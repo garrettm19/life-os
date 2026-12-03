@@ -277,7 +277,7 @@ test('the open check outline and the tab bar use tokens', async ({ page }) => {
     'aria-current',
     'page',
   );
-  await expect(tabs.getByText('Week', { exact: true })).toHaveCSS('color', rgb(palette.label2));
+  await expect(tabs.getByText('Programs', { exact: true })).toHaveCSS('color', rgb(palette.label2));
   await expect(page.locator('body')).toHaveCSS('background-color', rgb(palette.canvas));
 });
 

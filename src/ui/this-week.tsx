@@ -19,6 +19,7 @@ import { SkillCheckpoints } from './skill-checkpoints';
 import { type } from './theme';
 import { RulesProgress, rulesInWindow } from './trackers-progress';
 import { WeeklyReview } from './weekly-review';
+import { useAreas } from './use-areas';
 import { WeightSheet, WeightTarget } from './weight-sheet';
 
 // Under the Progress charts and How far you've come: the last seven days (the same days the course
@@ -104,11 +105,15 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
   const { state, change } = useApp();
   const [weight, setWeight] = useState<WeightTarget | null>(null);
   const [money, setMoney] = useState<MoneyTarget | null>(null);
+  const areas = useAreas();
   const candidates = proposals
     .map((proposal) => {
       const program = matchProgram(proposal.programs, state.programs);
       return program ? { ...proposal, program } : null;
     })
+    // A money or career suggestion belongs to an area; it waits until that area is in use.
+    .filter((p) => !p || p.programs[0] !== 'money' || areas.money)
+    .filter((p) => !p || p.programs[0] !== 'career-pipeline' || areas.career || areas.study)
     .filter((proposal): proposal is NonNullable<typeof proposal> => proposal !== null);
   const add = (proposal: (typeof candidates)[number]) =>
     void change((s) => {
@@ -130,17 +135,18 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
         start === null ? 'No available slot before bedtime. Choose another time.' : null;
       return withDay(s, editBlock(day, block, s.settings));
     });
-  const reviews = sortedReviews(state);
-  const hasMoney =
-    reviews.length > 0 || state.programs.some((p) => p.routines.some((r) => r.capture === 'money'));
-  const priority = currentPriority(state, today);
-  const weighIns = state.measurements.filter((m) => m.kind === 'body-weight').length;
+  const reviews = areas.money ? sortedReviews(state) : [];
+  const priority = areas.money ? currentPriority(state, today) : null;
+  const weighIns = areas.weight
+    ? state.measurements.filter((m) => m.kind === 'body-weight').length
+    : 0;
   const rules = rulesInWindow(state, today).length > 0;
   // Whole Monday-to-Sunday weeks, so the days match Week.
-  const career = careerProgress(state, today, calendarDays(today)).length > 0;
+  const career =
+    (areas.career || areas.study) && careerProgress(state, today, calendarDays(today)).length > 0;
   const details =
     career ||
-    state.measurements.length > 0 ||
+    weighIns > 0 ||
     reviews.length > 0 ||
     rules ||
     state.lifeLog.length > 0 ||
@@ -154,25 +160,31 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
       </View>
       <WeeklyReview />
       <CourseCorrection />
-      <View style={styles.section}>
-        <SectionLabel title="Record" />
-        <View style={styles.card}>
-          {priority && (
-            <View style={{ gap: 8 }}>
-              <Text style={type.caption}>This week&apos;s money priority</Text>
-              <PriorityLine review={priority} />
-            </View>
-          )}
-          <View style={styles.row}>
-            <Button secondary small title="Add weigh-in" onPress={() => setWeight({})} />
-            {hasMoney && (
-              <Button secondary small title="Add money check-in" onPress={() => setMoney({})} />
+      {(areas.weight || areas.money) && (
+        <View style={styles.section}>
+          <SectionLabel title="Record" />
+          <View style={styles.card}>
+            {priority && (
+              <View style={{ gap: 8 }}>
+                <Text style={type.caption}>This week&apos;s money priority</Text>
+                <PriorityLine review={priority} />
+              </View>
             )}
+            <View style={styles.row}>
+              {areas.weight && (
+                <Button secondary small title="Add weigh-in" onPress={() => setWeight({})} />
+              )}
+              {areas.money && (
+                <Button secondary small title="Add money check-in" onPress={() => setMoney({})} />
+              )}
+            </View>
+            <Text style={type.caption}>
+              What you record here starts or extends the charts above.
+            </Text>
           </View>
-          <Text style={type.caption}>What you record here starts or extends the charts above.</Text>
         </View>
-      </View>
-      <SkillCheckpoints />
+      )}
+      {(areas.career || areas.study) && <SkillCheckpoints />}
       {details && (
         <View style={styles.section}>
           <SectionLabel title="History and details" />

@@ -7,6 +7,7 @@ import { allWorkouts } from './progress';
 import { shortDate } from './chart-scale';
 import { SectionLabel, styles } from './components';
 import { palette, radius, type } from './theme';
+import { useAreas } from './use-areas';
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
@@ -43,12 +44,17 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
  */
 export function WeeklyReview() {
   const { state } = useApp();
+  const areas = useAreas();
   const today = localDate();
   const week = weeklySummary(state, today);
   const focus = state.programs.length ? activeFocus(state) : undefined;
   const covered = new Set(focus ? focusRoutines(state, focus).map((r) => r.id) : []);
-  const study = week.study.filter((s) => s.eligible > 0 && !covered.has(s.routineId));
-  const jobs = week.jobs.filter((j) => j.opportunities > 0 && !covered.has(j.routineId));
+  const study = areas.study
+    ? week.study.filter((s) => s.eligible > 0 && !covered.has(s.routineId))
+    : [];
+  const jobs = areas.career
+    ? week.jobs.filter((j) => j.opportunities > 0 && !covered.has(j.routineId))
+    : [];
   const workouts =
     focus?.evidence === 'training'
       ? []

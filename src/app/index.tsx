@@ -108,6 +108,7 @@ import { CarriedStudyCard } from '../ui/study-card';
 import { StudyRow } from '../ui/study-row';
 import { StudyPlanEditor } from '../ui/study-plan-editor';
 import { TomorrowPreview } from '../ui/tomorrow-preview';
+import { useAreas } from '../ui/use-areas';
 import { useCircuitRuns, useStudyRuns } from '../ui/use-study-runs';
 import { loadStudyRun } from '../data/study-store';
 import { dayListOrder, nextOpen, todayList } from '../domain/day-order';
@@ -140,6 +141,7 @@ const NO_LINKS: never[] = [];
 export default function TodayScreen() {
   const { state, change, ready } = useApp(),
     params = useLocalSearchParams<{ date?: string }>();
+  const areas = useAreas();
   const [selection, setSelection] = useState<{
       base: string;
       date: string;
@@ -689,7 +691,7 @@ export default function TodayScreen() {
   };
   // What the folded section holds, so it is clear what opening it shows.
   const moreTitle = isToday ? 'More for today' : 'More for this day';
-  const priority = isToday ? currentPriority(state, today) : null;
+  const priority = isToday && areas.money ? currentPriority(state, today) : null;
   // Today's hero card holds the streak and the last seven days, so More holds them only on
   // another day.
   const moreSummary = [
@@ -1085,7 +1087,7 @@ export default function TodayScreen() {
                 {/* On a cleared rest day, training anyway is still one tap, here. */}
                 {progress.cleared && resting.map((p) => trainAnyway(p, true))}
                 {/* Generating or replanning a past day would rewrite recorded history. */}
-                {date >= today && (
+                {date >= today && areas.timed && (
                   <>
                     <Button
                       quiet

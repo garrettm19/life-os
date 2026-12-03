@@ -111,7 +111,8 @@ test('Start tracking keeps the demo programs, clears its history and starts Toda
   await expect(page.getByTestId('chart')).toHaveCount(0);
   await expect(page.getByText(/Back squat 185/)).toHaveCount(0);
   await expect(page.getByText(MARKER)).toHaveCount(0);
-  await page.getByRole('link', { name: 'Week', exact: true }).click();
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
   await expect(page.getByText('Back / Biceps A · projected', { exact: true })).toBeVisible();
   await expect(page.getByText(MARKER)).toHaveCount(0);
 

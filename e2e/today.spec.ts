@@ -96,7 +96,9 @@ test("Today is one list in the order of the day, and tomorrow's preview is read-
   await expect(page.getByLabel('Daily study', { exact: true })).toBeVisible();
   // The preview lists it; the row on Today underneath has the same name.
   await expect(page.getByLabel('Job search', { exact: true }).last()).toBeVisible();
-  await expect(page.getByText(/Timed sessions appear once tomorrow is planned/)).toBeVisible();
+  // No routine here sits on the clock, so the preview says nothing about timed sessions.
+  await expect(page.getByText(/Timed sessions appear once tomorrow is planned/)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open the week', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/today-preview.png', fullPage: true });
   // Opening and closing it twice saves nothing for tomorrow and changes nothing today.
   const before = await saved(page);

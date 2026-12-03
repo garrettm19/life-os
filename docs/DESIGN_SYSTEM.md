@@ -12,6 +12,7 @@ One visual system: warm paper in light and warm charcoal in dark, following the 
 ## Principles
 
 - **Usability over decoration.** Where the two conflict, the clearer layout wins.
+- **Show only what is in use.** The tab bar is Today, Programs and Progress. An optional area (study, trading, money, weight, timed blocks, circuits, career) draws nothing until an active routine uses it: screens ask `areasInUse` (`src/domain/features.ts`) and never check routine types themselves.
 - **One meaning per color.** Ember (`accent`) means now: the next objective, today, the selected tab. Fern (`done`) means done. They never swap. Red marks errors, a broken rule and the edge of a confirm before a saved record is deleted, nothing else; a missed day or a skip is never red. A past day that was not cleared is never Ember either: its line is secondary text on the quiet fill, and Not cleared in the streak details is faint and regular, quieter than a green Cleared.
 - **Neutral primaries.** The primary button is filled in the text color, so green stays the reward and Ember stays "now".
 - **Each figure once**, with its chart beside it.

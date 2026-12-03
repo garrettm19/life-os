@@ -4,6 +4,10 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- Three tabs: Today, Programs and Progress. Week opens from a "This week" link on Today's summary card. Study, trading, money, weight, timed blocks, circuits and career show only while an active routine uses them, and return when one is added; nothing saved changes.
+
 ### Added
 
 - A History page for one routine, from the History button in its editor on Programs or by tapping its bar on Progress: its schedule, how many days it was done in the last 4 weeks, 12 weeks or year (the same count as the habit bar), and a month calendar of done and skipped days that opens any day on Today. It only reads; nothing is saved by opening it.

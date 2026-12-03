@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { Text, View } from 'react-native';
 import { DayOutcome, DayProgress } from '../domain/objectives';
 import { DayProtection } from '../domain/model';
@@ -178,7 +179,7 @@ export function TodayHero({
         accessible
         accessibilityRole="header"
         accessibilityLabel={leadLabel(lead)}
-        style={{ gap: 2 }}>
+        style={{ gap: 2, paddingRight: 100 }}>
         {cleared ? (
           <View style={{ alignItems: 'flex-start' }}>
             <ClearedTitle animate={celebrate} align="left">
@@ -265,6 +266,17 @@ export function TodayHero({
         style={{ paddingVertical: 2 }}>
         <WeekStrip days={week} size={32} standalone={false} />
       </PressableScale>
+      {/* Week is a screen, not a tab: this link in the card's corner opens it, adding no row. */}
+      <Link href="/week" dismissTo asChild accessibilityLabel="This week">
+        <PressableScale
+          accessibilityRole="link"
+          containerStyle={{ position: 'absolute', top: 4, right: 8 }}
+          style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
+          <Text maxFontSizeMultiplier={1.15} style={{ ...type.meta, ...fonts.semibold }}>
+            This week ›
+          </Text>
+        </PressableScale>
+      </Link>
       {counts && !cleared && (
         <View
           style={{

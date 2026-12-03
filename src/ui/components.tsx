@@ -437,7 +437,6 @@ function Tag({ children }: { children: ReactNode }) {
 
 const TABS = [
   { href: '/' as const, title: 'Today', icon: 'today' as const },
-  { href: '/week' as const, title: 'Week', icon: 'week' as const },
   { href: '/programs' as const, title: 'Programs', icon: 'programs' as const },
   { href: '/review' as const, title: 'Progress', icon: 'progress' as const },
 ];
