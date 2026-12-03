@@ -1,5 +1,6 @@
 import { circuitFor } from './intervals';
-import type { Routine, State } from './model';
+import type { Day, Routine, State } from './model';
+import { commitments, movableBlocks } from './planner';
 import { tradingBook } from './trading';
 
 /**
@@ -43,4 +44,20 @@ export function areasInUse(state: State): AreasInUse {
     circuits: some((r) => !!circuitFor(state, r.id)),
     career: some((_, group) => group === 'Career'),
   };
+}
+
+/**
+ * Whether Generate day has anything to place on `date`: a timed routine, or a work commitment set in
+ * Settings (a weekday scrum, say), which a checklist-only plan can still have.
+ */
+export function canGenerateDay(state: State, date: string): boolean {
+  return areasInUse(state).timed || commitments(date, state.settings).length > 0;
+}
+
+/**
+ * Whether Replan has anything to move in `day` from `from`: a timed routine, or a flexible block
+ * added by hand.
+ */
+export function canReplanDay(state: State, day: Day, from: number): boolean {
+  return areasInUse(state).timed || movableBlocks(day, from).length > 0;
 }

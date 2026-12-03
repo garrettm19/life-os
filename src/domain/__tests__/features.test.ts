@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { areasInUse, type Area } from '../features';
+import { areasInUse, canGenerateDay, canReplanDay, type Area } from '../features';
 import { demoState } from '../demo';
 import { newCircuit } from '../intervals';
 import { Program, Routine, State, emptyState } from '../model';
@@ -146,6 +146,58 @@ describe('areasInUse', () => {
     // Generate day and Replan place routines on the clock. The demo has none to place, so they
     // follow the rule and stay hidden there; the rule is not bent to show them.
     expect(areasInUse(demoState('2026-11-09')).timed).toBe(false);
+  });
+
+  describe('planning controls', () => {
+    const SETTINGS = {
+      ...emptyState().settings,
+      scrumStart: 9 * 60 + 30,
+      scrumDuration: 15,
+    };
+    const WEDNESDAY = '2026-11-11';
+    const SUNDAY = '2026-11-15';
+    const flexible = {
+      id: 'b',
+      title: 'Errand',
+      start: null,
+      duration: 30,
+      fixed: false,
+      routineId: null,
+      programId: null,
+      status: 'planned' as const,
+      actualAt: null,
+      steps: [],
+      reason: null,
+    };
+
+    it('offers neither action to a checklist-only plan with nothing to place', () => {
+      const state = withRoutine({});
+      expect(canGenerateDay(state, WEDNESDAY)).toBe(false);
+      expect(canReplanDay(state, { date: WEDNESDAY, blocks: [], revisions: [] }, 0)).toBe(false);
+    });
+
+    it('offers Generate day for a configured commitment even with no timed routine', () => {
+      const state = { ...withRoutine({}), settings: SETTINGS };
+      expect(canGenerateDay(state, WEDNESDAY)).toBe(true);
+      // The weekday scrum is not on a Sunday.
+      expect(canGenerateDay(state, SUNDAY)).toBe(false);
+    });
+
+    it('offers Replan for a flexible block added by hand', () => {
+      const state = withRoutine({});
+      const day = { date: WEDNESDAY, blocks: [flexible], revisions: [] };
+      expect(canReplanDay(state, day, 0)).toBe(true);
+      // Nothing left to move once its time has passed.
+      expect(canReplanDay(state, { ...day, blocks: [{ ...flexible, start: 100 }] }, 600)).toBe(
+        false,
+      );
+    });
+
+    it('offers both for a plan with a timed routine', () => {
+      const state = withRoutine({ checklist: false, duration: 30 });
+      expect(canGenerateDay(state, WEDNESDAY)).toBe(true);
+      expect(canReplanDay(state, { date: WEDNESDAY, blocks: [], revisions: [] }, 0)).toBe(true);
+    });
   });
 
   it('keeps trading on in the demo while its routine is paused', () => {

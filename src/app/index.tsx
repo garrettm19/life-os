@@ -109,6 +109,7 @@ import { StudyRow } from '../ui/study-row';
 import { StudyPlanEditor } from '../ui/study-plan-editor';
 import { TomorrowPreview } from '../ui/tomorrow-preview';
 import { useAreas } from '../ui/use-areas';
+import { canGenerateDay, canReplanDay } from '../domain/features';
 import { useCircuitRuns, useStudyRuns } from '../ui/use-study-runs';
 import { loadStudyRun } from '../data/study-store';
 import { dayListOrder, nextOpen, todayList } from '../domain/day-order';
@@ -1087,28 +1088,30 @@ export default function TodayScreen() {
                 {/* On a cleared rest day, training anyway is still one tap, here. */}
                 {progress.cleared && resting.map((p) => trainAnyway(p, true))}
                 {/* Generating or replanning a past day would rewrite recorded history. */}
-                {date >= today && areas.timed && (
-                  <>
-                    <Button
-                      quiet
-                      small
-                      title="Generate day"
-                      onPress={() =>
-                        void change((s) =>
-                          withDay(
-                            s,
-                            generateDay(
-                              date,
-                              s.settings,
-                              s.programs,
-                              s.days[date],
-                              undefined,
-                              planKeep(s, date),
-                            ),
+                {date >= today && canGenerateDay(state, date) && (
+                  <Button
+                    quiet
+                    small
+                    title="Generate day"
+                    onPress={() =>
+                      void change((s) =>
+                        withDay(
+                          s,
+                          generateDay(
+                            date,
+                            s.settings,
+                            s.programs,
+                            s.days[date],
+                            undefined,
+                            planKeep(s, date),
                           ),
-                        )
-                      }
-                    />
+                        ),
+                      )
+                    }
+                  />
+                )}
+                {date >= today &&
+                  canReplanDay(state, day, isToday ? minute : state.settings.wake) && (
                     <Button
                       quiet
                       small
@@ -1126,8 +1129,7 @@ export default function TodayScreen() {
                         )
                       }
                     />
-                  </>
-                )}
+                  )}
               </View>
             </View>
           </View>
