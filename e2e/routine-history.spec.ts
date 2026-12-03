@@ -135,3 +135,33 @@ test('the page is its own address: opened directly and reloaded, it shows the sa
   await expect(heading).toBeVisible();
   await expect(page.getByTestId('routine-sentence')).toBeVisible();
 });
+
+test('History with unsaved edits asks first, and opens the page once they are discarded', async ({
+  page,
+}) => {
+  await seed(page, demoState(TODAY), { clock: NINE, route: '/review' });
+  const { title } = await topBar(page);
+  await page.goto('/programs');
+  const before = await savedText(page);
+  const name = page.getByLabel('Routine name', { exact: true });
+  // History with an edit: the discard question, then the page.
+  await page.getByRole('button', { name: `Configure ${title}`, exact: true }).click();
+  await name.fill(`${title} renamed`);
+  await page.getByRole('button', { name: `History of ${title}`, exact: true }).click();
+  await expect(page.getByText('Discard your changes to this routine?')).toBeVisible();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(page).toHaveURL(/\/routine\?id=/);
+  await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible();
+  expect(await savedText(page)).toBe(before);
+  // The ordinary Close still just closes, even after History asked once.
+  await page.goto('/programs');
+  await page.getByRole('button', { name: `Configure ${title}`, exact: true }).click();
+  await name.fill(`${title} renamed`);
+  await page.getByRole('button', { name: `History of ${title}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Keep editing', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: `Configure ${title}`, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/programs$/);
+  expect(await savedText(page)).toBe(before);
+});

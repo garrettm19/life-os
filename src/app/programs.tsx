@@ -120,6 +120,8 @@ export default function ProgramsScreen() {
     // The form as it opened, to ask before Close throws edits away; set once the type is chosen.
     [baseline, setBaseline] = useState<string | null>(null),
     [confirmDiscard, setConfirmDiscard] = useState(false),
+    // The routine whose History asked the discard question: opened once the edits are discarded.
+    [historyAfterDiscard, setHistoryAfterDiscard] = useState<string | null>(null),
     // Saving would end the morning anchor and its history: asked once before it does.
     [confirmEndAnchor, setConfirmEndAnchor] = useState(false);
   const plans = new Map(state.workoutTemplates.map((t) => [t.routineId, t.exercises.length]));
@@ -182,6 +184,7 @@ export default function ProgramsScreen() {
     setNewProgram(false);
     setBaseline(null);
     setConfirmDiscard(false);
+    setHistoryAfterDiscard(null);
     setConfirmEndAnchor(false);
   };
   const applyType = (value: RecordKind, isNew: boolean, named: string) => {
@@ -533,7 +536,18 @@ export default function ProgramsScreen() {
   // Set while rendering, so the form is compared from the values it opened with.
   if (editing && !pickingType && baseline === null) setBaseline(form);
   const changed = baseline !== null && baseline !== form;
-  const closeEditor = () => (changed ? setConfirmDiscard(true) : setEditing(null));
+  const closeEditor = () => {
+    setHistoryAfterDiscard(null);
+    if (changed) setConfirmDiscard(true);
+    else setEditing(null);
+  };
+  const openHistory = (id: string) => router.push({ pathname: '/routine', params: { id } });
+  const discard = () => {
+    const id = historyAfterDiscard;
+    setHistoryAfterDiscard(null);
+    setEditing(null);
+    if (id) openHistory(id);
+  };
   const editingProgram = draft !== null && state.programs.some((p) => p.id === draft.id);
   /** A program's card: its routines, paused ones folded away, and its actions. */
   const programCard = (p: Program, fold = foldAll) => (
@@ -766,10 +780,16 @@ export default function ProgramsScreen() {
               </Text>
               <View style={styles.row}>
                 <View style={{ flexGrow: 1 }}>
-                  <Button secondary title="Discard changes" onPress={() => setEditing(null)} />
+                  <Button secondary title="Discard changes" onPress={discard} />
                 </View>
                 <View style={{ flexGrow: 1 }}>
-                  <Button title="Keep editing" onPress={() => setConfirmDiscard(false)} />
+                  <Button
+                    title="Keep editing"
+                    onPress={() => {
+                      setHistoryAfterDiscard(null);
+                      setConfirmDiscard(false);
+                    }}
+                  />
                 </View>
               </View>
             </>
@@ -825,11 +845,15 @@ export default function ProgramsScreen() {
                   title="History"
                   label={`History of ${editing.routine.title}`}
                   onPress={() => {
-                    // Unsaved edits are never dropped silently: the usual discard question first.
-                    if (changed) return setConfirmDiscard(true);
+                    // Unsaved edits are never dropped silently: the usual discard question first,
+                    // and History opens once they are discarded.
                     const id = editing.routine.id;
+                    if (changed) {
+                      setHistoryAfterDiscard(id);
+                      return setConfirmDiscard(true);
+                    }
                     setEditing(null);
-                    router.push({ pathname: '/routine', params: { id } });
+                    openHistory(id);
                   }}
                 />
               </View>
