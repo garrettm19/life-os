@@ -186,3 +186,50 @@ test('a day still to come shows its date but is not a button', async ({ page }) 
     page.getByRole('button', { name: /^November 3, (done|skipped|nothing recorded)$/ }),
   ).toHaveCount(1);
 });
+
+test('a range of only skips says so in neutral words, and keeps its 0 of 0 tally', async ({
+  page,
+}) => {
+  const state = demoState(TODAY);
+  const id = 'demo-mobility';
+  // Every Mobility occurrence in the last 4 weeks is gone except three past ones, all skipped.
+  const from = '2026-10-13';
+  let kept = 0;
+  for (const date of Object.keys(state.days).sort().reverse()) {
+    if (date < from || date > TODAY) continue;
+    const day = state.days[date];
+    const keep = date < TODAY && kept < 3 && day.blocks.some((b) => b.routineId === id);
+    day.blocks = day.blocks.filter((b) => b.routineId !== id || keep);
+    if (keep) {
+      kept++;
+      for (const b of day.blocks) if (b.routineId === id) b.status = 'skipped';
+    }
+  }
+  expect(kept).toBe(3);
+  await seed(page, state, { clock: NINE, route: `/routine?id=${id}` });
+  await expect(page.getByTestId('routine-sentence')).toHaveText(
+    'All 3 recorded days were skipped in the last 4 weeks',
+  );
+  await expect(page.getByText('Nothing recorded in the last 4 weeks')).toHaveCount(0);
+});
+
+test('a circuit with skipped intervals reads its length as planned, not as time done', async ({
+  page,
+}) => {
+  const state = demoState(TODAY);
+  const template = state.intervalSessions[0];
+  state.intervalSessions.push({
+    ...template,
+    id: 'interval-skips',
+    occurrenceId: null,
+    date: TODAY,
+    startedAt: '2026-11-09T13:16:00.000Z',
+    finishedAt: '2026-11-09T13:30:00.000Z',
+    plannedSeconds: 840,
+    skipped: ['a', 'b'],
+  });
+  await seed(page, state, { clock: NINE, route: `/routine?id=${template.routineId}` });
+  await expect(page.getByTestId('routine-record').first()).toContainText(
+    'Circuit 14:00 planned · 2 intervals skipped',
+  );
+});

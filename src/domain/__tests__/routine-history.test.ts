@@ -399,7 +399,9 @@ describe('a circuit in recent records', () => {
     s.intervalSessions.push({
       ...template,
       id: 'interval-newest',
+      occurrenceId: null,
       date: TODAY,
+      startedAt: `${TODAY}T23:45:00.000Z`,
       finishedAt: `${TODAY}T23:59:00.000Z`,
       plannedSeconds: 840,
       skipped,
