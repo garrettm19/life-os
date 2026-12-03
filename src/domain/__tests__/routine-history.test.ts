@@ -338,3 +338,19 @@ describe('a routine made required after it was optional', () => {
     expect(after.lastDoneText).toBe(before.lastDoneText);
   });
 });
+
+describe('a routine whose recording type changed', () => {
+  // Weigh-ins and money reviews belong to a routine by their saved occurrence links, as workouts,
+  // circuits and activities do by theirs, not by what the routine records now.
+  it.each(['weight', 'money'] as const)(
+    'still lists its old %s records as a checklist',
+    (capture) => {
+      const s = structuredClone(state);
+      const routine = s.programs.flatMap((p) => p.routines).find((r) => r.capture === capture)!;
+      const before = routineHistory(s, routine.id, '4w', TODAY)!.recent;
+      expect(before.length).toBeGreaterThan(0);
+      delete routine.capture;
+      expect(routineHistory(s, routine.id, '4w', TODAY)!.recent).toEqual(before);
+    },
+  );
+});
