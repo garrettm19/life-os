@@ -47,3 +47,6 @@ npm-debug.*
 # Claude Code: per-machine settings and isolated worktrees (`claude -w`)
 .claude/settings.local.json
 .claude/worktrees/
+
+# Overnight agent notes (task, plan, report)
+.overnight/
