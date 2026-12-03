@@ -829,7 +829,7 @@ export default function ProgramsScreen() {
                     if (changed) return setConfirmDiscard(true);
                     const id = editing.routine.id;
                     setEditing(null);
-                    router.push({ pathname: '/routine/[id]', params: { id } });
+                    router.push({ pathname: '/routine', params: { id } });
                   }}
                 />
               </View>

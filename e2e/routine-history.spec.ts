@@ -35,7 +35,7 @@ test('a habit bar opens the routine page: its sentence, a month back, and a day 
   const { bar, title, done, due } = await topBar(page);
   const before = await savedText(page);
   await bar.click();
-  await expect(page).toHaveURL(/\/routine\//);
+  await expect(page).toHaveURL(/\/routine\?id=/);
   await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible();
   // Progress stays mounted under the page, so the page's own tag is the top one.
   await expect(page.getByText('DEMO · fictional person and records').last()).toBeVisible();
@@ -86,7 +86,7 @@ test('a routine that keeps records lists its last five, newest first; a checklis
   expect(sessions.length).toBeGreaterThan(0);
   const routines = state.programs.flatMap((p) => p.routines);
   const titleOf = (id: string) => routines.find((r) => r.id === id)!.title;
-  // The page is a dynamic route, so it is opened from its habit bar, as a user does.
+  // Opened from its habit bar, as a user does.
   const openFromProgress = async (title: string) => {
     await page.goto('/review');
     const all = page.getByRole('button', { name: /^Show all \d+ habits$/ });
@@ -115,7 +115,23 @@ test('the routine editor in Programs has a History button that opens the same pa
   await page.goto('/programs');
   await page.getByRole('button', { name: `Configure ${title}`, exact: true }).click();
   await page.getByRole('button', { name: `History of ${title}`, exact: true }).click();
-  await expect(page).toHaveURL(/\/routine\//);
+  await expect(page).toHaveURL(/\/routine\?id=/);
   await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId('routine-sentence')).toBeVisible();
+});
+
+test('the page is its own address: opened directly and reloaded, it shows the same routine', async ({
+  page,
+}) => {
+  const state = demoState(TODAY);
+  const routine = state.programs.flatMap((p) => p.routines)[0];
+  await seed(page, state, { clock: NINE });
+  await page.goto(`/routine?id=${encodeURIComponent(routine.id)}`);
+  const heading = page.getByRole('heading', { name: routine.title, exact: true }).first();
+  await expect(heading).toBeVisible();
+  await expect(page.getByTestId('routine-sentence')).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`/routine\\?id=${routine.id}`));
+  await expect(heading).toBeVisible();
   await expect(page.getByTestId('routine-sentence')).toBeVisible();
 });

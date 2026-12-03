@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
-import { DEFAULT_PROGRESS_RANGE, PROGRESS_RANGES, ProgressRange } from '../../domain/progress';
-import { routineHistory } from '../../domain/routine-history';
-import { useApp } from '../../state/app-state';
-import { Page, styles } from '../../ui/components';
-import { Segmented } from '../../ui/controls';
-import { RoutineCalendar } from '../../ui/routine-calendar';
-import { palette, type } from '../../ui/theme';
-import { useToday } from '../../ui/use-today';
+import { DEFAULT_PROGRESS_RANGE, PROGRESS_RANGES, ProgressRange } from '../domain/progress';
+import { routineHistory } from '../domain/routine-history';
+import { useApp } from '../state/app-state';
+import { Page, styles } from '../ui/components';
+import { Segmented } from '../ui/controls';
+import { RoutineCalendar } from '../ui/routine-calendar';
+import { palette, type } from '../ui/theme';
+import { useToday } from '../ui/use-today';
 
 const RANGE_OPTIONS = PROGRESS_RANGES.map((r) => [r.value, r.label] as const);
 

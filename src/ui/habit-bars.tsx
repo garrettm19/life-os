@@ -20,7 +20,7 @@ function Bar({ row }: { row: HabitRow }) {
       accessibilityRole="button"
       accessibilityLabel={`${row.title}${row.optional ? ', optional' : ''}: done on ${row.done} of ${row.due} day${row.due === 1 ? '' : 's'}, ${row.share}%`}
       accessibilityHint="Opens this routine's history."
-      onPress={() => router.push({ pathname: '/routine/[id]', params: { id: row.routineId } })}
+      onPress={() => router.push({ pathname: '/routine', params: { id: row.routineId } })}
       style={{ gap: 6, paddingVertical: 4, minHeight: 44, justifyContent: 'center' }}>
       <View style={[styles.spread, { gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start' }]}>
         <Text style={{ ...type.item, fontSize: 14, lineHeight: 19, flexShrink: 1 }}>
