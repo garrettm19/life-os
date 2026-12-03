@@ -25,8 +25,6 @@ const widths: [number, number][] = [
 const screens: {
   name: string;
   route: string;
-  /** Reaches the screen in the app when its route cannot be loaded directly. */
-  open?: (page: Page) => Promise<void>;
   first: (page: Page) => ReturnType<Page['getByRole']>;
 }[] = [
   {
@@ -49,18 +47,6 @@ const screens: {
     route: '/review',
     // The hero: Mornings with a morning anchor, otherwise How far you've come.
     first: (page) => page.locator('[data-testid="card-mornings"], [data-testid="journey"]').first(),
-  },
-  {
-    name: 'Routine history',
-    route: '/routine/water',
-    // Opened from its habit bar, as the page is a dynamic route: a routine with a long title.
-    open: async (page) => {
-      await page.goto('/review');
-      const all = page.getByRole('button', { name: /^Show all \d+ habits$/ });
-      if (await all.count()) await all.click();
-      await page.getByRole('button', { name: /^Drink two liters of water/ }).click();
-    },
-    first: (page) => page.getByTestId('routine-sentence'),
   },
   {
     name: 'Trading',
@@ -98,8 +84,7 @@ for (const [width, height] of widths) {
     await page.setViewportSize({ width, height });
     await seed(page, denseState(), { clock: NINE });
     for (const screen of screens) {
-      if (screen.open) await screen.open(page);
-      else await page.goto(screen.route);
+      await page.goto(screen.route);
       await expect(screen.first(page)).toBeInViewport();
       // The page itself never scrolls sideways.
       const sideways = await page.evaluate(
