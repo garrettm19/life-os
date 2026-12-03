@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { Program, Routine, State, emptyState } from '../src/domain/model';
 import { seed } from './support/storage';
+import { openMore } from './support/today';
 
 // Only what you use: a synthetic plan of habits and a strength rotation shows three tabs and none of
 // the optional areas, and an area comes back as soon as a routine of that kind is added.
@@ -84,7 +85,20 @@ test('with only habits and a rotation, no optional area shows', async ({ page })
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await expect(page.getByText(/trading/i)).toHaveCount(0);
   await page.goto('/');
+  // The controls live under More for today: open it, or their absence proves nothing.
+  await openMore(page);
+  await expect(page.getByRole('button', { name: 'Add block', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Generate day', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Replan', exact: true })).toHaveCount(0);
+});
+
+test('a configured commitment keeps Generate day for a checklist-only plan', async ({ page }) => {
+  const base = state();
+  const settings = { ...base.settings, scrumStart: 9 * 60 + 30, scrumDuration: 15 };
+  await seed(page, { ...base, settings }, { clock: NOW, route: '/' });
+  await openMore(page);
+  await expect(page.getByRole('button', { name: 'Generate day', exact: true })).toBeVisible();
+  // Nothing flexible to move yet, so Replan stays away.
   await expect(page.getByRole('button', { name: 'Replan', exact: true })).toHaveCount(0);
 });
 
