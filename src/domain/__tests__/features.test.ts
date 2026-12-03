@@ -1,0 +1,157 @@
+import { describe, expect, it } from '@jest/globals';
+import { areasInUse, type Area } from '../features';
+import { demoState } from '../demo';
+import { newCircuit } from '../intervals';
+import { Program, Routine, State, emptyState } from '../model';
+import { defaultTradingProfile } from '../trading';
+
+const NOW = new Date(2026, 10, 9, 12).toISOString();
+const AREAS: Area[] = ['study', 'trading', 'money', 'weight', 'timed', 'circuits', 'career'];
+
+function routine(id: string, extra: Partial<Routine> = {}): Routine {
+  return {
+    id,
+    title: id,
+    duration: null,
+    weekdays: [1, 2, 3, 4, 5],
+    preferredStart: null,
+    enabled: true,
+    fixed: false,
+    steps: [],
+    bundledInto: null,
+    checklist: true,
+    ...extra,
+  };
+}
+
+function withRoutine(extra: Partial<Routine>, group = 'Daily', base = emptyState()): State {
+  const program: Program = {
+    id: 'p',
+    title: 'Program',
+    group,
+    goalIds: [],
+    routines: [routine('r', extra)],
+  };
+  return { ...base, programs: [...base.programs, program] };
+}
+
+function onlyOn(state: State): Area[] {
+  const on = areasInUse(state);
+  return AREAS.filter((area) => on[area]);
+}
+
+describe('areasInUse', () => {
+  it('has no optional area for habits and a strength rotation alone', () => {
+    const state = withRoutine({});
+    state.programs.push({
+      id: 'strength',
+      title: 'Strength',
+      group: 'Training',
+      goalIds: [],
+      routines: [routine('upper'), routine('lower')],
+      rotation: { order: ['upper', 'lower'], restDays: [0, 6], startWith: null },
+    });
+    expect(onlyOn(state)).toEqual([]);
+    expect(onlyOn(emptyState())).toEqual([]);
+  });
+
+  it('turns study on for a study routine', () => {
+    const state = withRoutine({
+      study: { stages: [], at: null, reminders: { start: false, evening: null, stageEnd: false } },
+    });
+    expect(onlyOn(state)).toEqual(['study']);
+  });
+
+  it('turns money and weight on for the routines that record them', () => {
+    expect(onlyOn(withRoutine({ capture: 'money' }))).toEqual(['money']);
+    expect(onlyOn(withRoutine({ capture: 'weight' }))).toEqual(['weight']);
+  });
+
+  it('turns timed blocks on for a routine on the clock, not for a checklist item', () => {
+    expect(onlyOn(withRoutine({ checklist: false, duration: 30 }))).toEqual(['timed']);
+    expect(onlyOn(withRoutine({ checklist: true }))).toEqual([]);
+  });
+
+  it('turns circuits on for a routine with a circuit', () => {
+    const state = withRoutine({});
+    state.intervalRoutines = [newCircuit('r', 'Circuit', { prepSeconds: 5, steps: [] }, 'c', NOW)];
+    expect(onlyOn(state)).toEqual(['circuits']);
+  });
+
+  it('turns career on for a routine in the Career program', () => {
+    expect(onlyOn(withRoutine({}, 'Career'))).toEqual(['career']);
+  });
+
+  it('turns trading on for the routine that carries the trading rule book', () => {
+    const state = withRoutine({ capture: 'rules' });
+    state.ruleBooks = [
+      {
+        id: 'book',
+        routineId: 'r',
+        title: 'Rules',
+        checkpoints: [],
+        rules: [],
+        updatedAt: NOW,
+        trading: defaultTradingProfile('2026-11-01'),
+      },
+    ];
+    expect(onlyOn(state)).toEqual(['trading']);
+    // A rule book that is not the trading process is not trading.
+    state.ruleBooks = [{ ...state.ruleBooks[0], trading: undefined }];
+    expect(onlyOn(state)).toEqual([]);
+  });
+
+  it('does not count a paused routine', () => {
+    const paused = (extra: Partial<Routine>, group?: string) =>
+      onlyOn(withRoutine({ ...extra, enabled: false }, group));
+    expect(
+      paused({
+        study: {
+          stages: [],
+          at: null,
+          reminders: { start: false, evening: null, stageEnd: false },
+        },
+      }),
+    ).toEqual([]);
+    expect(paused({ capture: 'money' })).toEqual([]);
+    expect(paused({ capture: 'weight' })).toEqual([]);
+    expect(paused({ checklist: false, duration: 30 })).toEqual([]);
+    expect(paused({}, 'Career')).toEqual([]);
+    const circuit = withRoutine({ enabled: false });
+    circuit.intervalRoutines = [newCircuit('r', 'C', { prepSeconds: 5, steps: [] }, 'c', NOW)];
+    expect(onlyOn(circuit)).toEqual([]);
+  });
+
+  it('does not count a step bundled inside another routine', () => {
+    expect(onlyOn(withRoutine({ capture: 'weight', bundledInto: 'parent' }))).toEqual([]);
+  });
+
+  it('brings an area back as soon as a routine uses it', () => {
+    const before = withRoutine({});
+    expect(areasInUse(before).study).toBe(false);
+    const after = withRoutine({
+      study: { stages: [], at: null, reminders: { start: false, evening: null, stageEnd: false } },
+    });
+    expect(areasInUse(after).study).toBe(true);
+  });
+
+  it('has every area on in the demo that a routine of the demo uses', () => {
+    const on = areasInUse(demoState('2026-11-09'));
+    for (const area of AREAS.filter((a) => a !== 'timed')) {
+      expect([area, on[area]]).toEqual([area, true]);
+    }
+  });
+
+  it('has no timed block in the demo: every demo routine is a checklist item', () => {
+    // Generate day and Replan place routines on the clock. The demo has none to place, so they
+    // follow the rule and stay hidden there; the rule is not bent to show them.
+    expect(areasInUse(demoState('2026-11-09')).timed).toBe(false);
+  });
+
+  it('keeps trading on in the demo while its routine is paused', () => {
+    const state = demoState('2026-11-09');
+    const trading = state.programs.flatMap((p) => p.routines).find((r) => r.capture === 'rules');
+    expect(trading?.enabled).toBe(false);
+    expect(areasInUse(state).trading).toBe(true);
+  });
+});

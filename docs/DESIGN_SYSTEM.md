@@ -1,5 +1,7 @@
 # Design system
 
+The direction for every change to Today, workouts and Progress is [design/DIRECTION.md](design/DIRECTION.md). Where it disagrees with this document, it wins.
+
 One visual system: warm paper in light and warm charcoal in dark, following the phone's appearance, with cards that have soft depth, one warm accent for what is happening now and one green for done. Type is the system's own. Tokens live in `src/ui/theme.ts`, motion in `src/ui/motion.tsx`, and shared components in `src/ui/components.tsx`, `src/ui/list.tsx` and `src/ui/mission.tsx`.
 
 <p>
