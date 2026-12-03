@@ -41,4 +41,5 @@ Life OS is a local-first iPhone app (Expo SDK 57, React Native, strict TypeScrip
 
 - Branches are `<type>/<topic>`. Commits follow Conventional Commits with a body that says why.
 - User-visible changes go under Unreleased in `CHANGELOG.md`.
+- Browser tests wait for a change to be saved before navigating or changing the clock, because the app saves one frame after a tap ([details](docs/TESTING.md#waiting-for-saves)).
 - Claude Code worktrees (`claude -w`) live in `.claude/worktrees/`, which Git, ESLint, Prettier and Jest ignore. Run `npm ci` in a new worktree before any check.
