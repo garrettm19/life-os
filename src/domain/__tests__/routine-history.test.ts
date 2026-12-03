@@ -1,7 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 import { demoState } from '../demo';
-import { PROGRESS_RANGES, ProgressRange, habitsCard, rangeWindow, studyDays } from '../progress';
+import {
+  PROGRESS_RANGES,
+  ProgressRange,
+  habitsCard,
+  rangeWindow,
+  readByStreak,
+  studyDays,
+} from '../progress';
 import { historyDayLabel, historyMonth, routineHistory } from '../routine-history';
+import { studyCalendar } from '../study-calendar';
 
 const TODAY = '2026-11-11';
 const state = demoState(TODAY);
@@ -261,5 +269,38 @@ describe('recent records of two routines that record the same kind', () => {
     expect(own[0]).toBe('m-first');
     expect(own).not.toContain('m-second');
     expect(own).not.toContain('m-loose');
+  });
+});
+
+describe('a required study routine', () => {
+  it('starts its calendar at the first saved day it is on, keeping the study calendar marks', () => {
+    const window = rangeWindow('1y', TODAY);
+    const study = routines.find((r) => readByStreak(studyDays(state, window), r))!;
+    expect(study).toBeDefined();
+    const s = structuredClone(state);
+    const routine = s.programs.flatMap((p) => p.routines).find((r) => r.id === study.id)!;
+    // Tracked since July, with a saved July day it is not on (protected, so the streak holds).
+    routine.study = { ...routine.study!, trackFrom: '2026-07-01' };
+    s.days['2026-07-06'] = {
+      date: '2026-07-06',
+      blocks: [],
+      revisions: [],
+      protection: {
+        reason: 'travel',
+        at: '2026-07-06T12:00:00.000Z',
+      },
+    };
+    const firstOn = Object.keys(s.days)
+      .filter((date) => s.days[date].blocks.some((b) => b.routineId === study.id))
+      .sort()[0];
+    const h = routineHistory(s, study.id, '1y', TODAY)!;
+    expect(h.months[0]).toBe(firstOn.slice(0, 7));
+    expect(h.months[0] > '2026-07').toBe(true);
+    // Every mark is the study calendar's completed day, and every completed day is marked.
+    const completed = studyCalendar(s, routine, TODAY, 200)
+      .days.filter((d) => d.mark === 'completed')
+      .map((d) => d.date);
+    expect([...h.marks.keys()].sort()).toEqual(completed);
+    expect([...h.marks.values()].every((m) => m === 'done')).toBe(true);
   });
 });

@@ -78,11 +78,19 @@ function markDays(
   if (readByStreak(days, routine)) {
     // The study streak's calendar, over every day on record; a missed or held day is no mark.
     const span = daysBetween(earliest, today) + 1;
-    for (const day of studyCalendar(state, routine, today, span).days) {
-      if (day.mark === 'before' || day.mark === 'none' || day.mark === 'open') continue;
-      seen(day.date);
+    for (const day of studyCalendar(state, routine, today, span).days)
       if (day.mark === 'completed') marks.set(day.date, 'done');
-    }
+    // Its first month is the first saved day it is on, not the first date it was scheduled: a
+    // tracking start before the routine was ever on a day would open on empty months.
+    for (const [date, day] of Object.entries(state.days))
+      if (
+        date <= today &&
+        day.blocks.some(
+          (b) =>
+            b.routineId === routine.id || b.bundledSteps?.some((s) => s.routineId === routine.id),
+        )
+      )
+        seen(date);
     return { marks, first };
   }
   recordedDayMarks(
