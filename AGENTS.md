@@ -36,6 +36,7 @@ Life OS is a local-first iPhone app (Expo SDK 57, React Native, strict TypeScrip
 - Changing a data format version, `app.json`, `eas.json`, a config plugin, or a bundle or App Group identifier.
 - Changing a rule recorded in `docs/decisions/`. If it changes, update the record in the same branch.
 - EAS builds, `git push`, or anything else that leaves this machine.
+- The overnight loop (lifeos-loop, kept outside this repo) pushes branches, opens pull requests and squash-merges them after its checks, Codex's review and CI pass; agents themselves never push or merge.
 
 ## Conventions
 
