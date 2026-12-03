@@ -512,6 +512,25 @@ describe('independent companion move', () => {
     expect(ids(state, TUE)).toEqual(['b']);
   });
 
+  it('a day made earlier by a companion move still gets its rotation workout when it is today', () => {
+    // Moved, viewed, returned and moved again from Monday: Tuesday's record exists before it is
+    // today, holding only the companion. Monday's workout is done after the move.
+    let state = move(open(rotating(), MON), MON, TUE);
+    state = ensureDay(state, TUE, noon(MON));
+    state = applyCompanionMove(
+      state,
+      planCompanionMove(state, TUE, 'home', MON, MON),
+      noon(MON),
+      MON,
+    );
+    expect(state.days[TUE].blocks).toEqual([]);
+    state = move(open(state, MON), MON, TUE);
+    state = complete(state, MON, 'a');
+    state = open(state, TUE);
+    expect(ids(state, TUE)).toEqual(['b', 'home']);
+    expect(state.days[TUE].blocks.find((b) => b.routineId === 'home')!.movedFrom).toBe(MON);
+  });
+
   it('refuses a completed companion and a partially recorded circuit', () => {
     const done = complete(open(rotating(), MON), MON, 'home');
     expect(planCompanionMove(done, MON, 'home', TUE, MON).conflict).toMatch(/already done/);

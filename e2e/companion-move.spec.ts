@@ -49,6 +49,10 @@ async function startRotation(page: Page) {
   await seed(page, seedState(), { clock: at(9), route: '/programs' });
   await page.getByRole('button', { name: 'Workout rotation for Training', exact: true }).click();
   await page.getByRole('button', { name: 'Start rotation', exact: true }).click();
+  // The app saves a frame after a tap: leaving first would drop the rotation.
+  await expect
+    .poll(async () => (await saved(page)).programs.find((p) => p.id === 'training')!.rotation)
+    .toBeTruthy();
   await page.goto('/');
 }
 
@@ -104,6 +108,12 @@ test('a companion moves to another day while its parent workout stays', async ({
   await page.getByRole('button', { name: 'Move Home neck routine to Tue, Nov 10' }).click();
   await page.getByRole('button', { name: 'Start Upper body', exact: true }).click();
   await page.getByRole('button', { name: 'Mark Upper body done without logging sets' }).click();
+  // Monday's workout must be saved as done before Tuesday opens, or the rotation does not advance.
+  await expect
+    .poll(
+      async () => (await saved(page)).days[MON].blocks.find((b) => b.routineId === 'upper')!.status,
+    )
+    .toBe('done');
   await page.clock.setFixedTime(at(10));
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Mark Home neck routine done' })).toBeVisible();
