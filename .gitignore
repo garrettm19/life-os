@@ -43,3 +43,7 @@ screenshots/
 # Logs and OS files
 npm-debug.*
 .DS_Store
+
+# Claude Code: per-machine settings and isolated worktrees (`claude -w`)
+.claude/settings.local.json
+.claude/worktrees/

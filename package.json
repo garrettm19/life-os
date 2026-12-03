@@ -73,6 +73,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "modulePathIgnorePatterns": [
+      "<rootDir>/.claude/"
+    ],
     "testMatch": [
       "<rootDir>/src/**/__tests__/*.test.ts",
       "<rootDir>/scripts/__tests__/*.test.ts"

@@ -4,7 +4,8 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'dist-ios/*'],
+    // .claude/ holds Claude Code worktrees: full copies of the repo, linted in their own checkout.
+    ignores: ['dist/*', 'dist-ios/*', '.claude/**'],
   },
   {
     // Build and maintenance scripts run in Node.

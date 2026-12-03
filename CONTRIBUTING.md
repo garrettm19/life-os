@@ -58,6 +58,18 @@ On Windows, set `TZ` in PowerShell (`$env:TZ='Pacific/Kiritimati'`), and keep LF
 - User-visible changes go under Unreleased in [CHANGELOG.md](CHANGELOG.md).
 - A change to a rule in [docs/decisions/](docs/decisions/README.md) updates or adds a record in the same pull request.
 
+## Working with coding agents
+
+- [AGENTS.md](AGENTS.md) is the short version of this file for coding agents. Codex reads it directly, and [CLAUDE.md](CLAUDE.md) imports it for Claude Code. Keep it in step when a rule here changes.
+- [`.claude/settings.json`](.claude/settings.json) is shared Claude Code configuration:
+  - Agents can't read real data or signing files (`private/`, `local-data/`, `docs/private/`, backups, exports, `.env`, certificates).
+  - Dependency changes, EAS builds and `git push` always ask first.
+  - A formatting hook runs Prettier on every file an agent edits.
+  - A Stop hook runs a quick check (typecheck, plus ESLint, Prettier and related Jest tests for the changed files) before an agent can finish a turn.
+  - Personal overrides go in the Git-ignored `.claude/settings.local.json`.
+- Isolated agent worktrees (`claude -w <name>`) live in `.claude/worktrees/`, which Git, ESLint, Prettier and Jest ignore. Run `npm ci` in each new worktree.
+- Agent changes follow the same checks, branch and review rules as any other change.
+
 ## Rules every change keeps
 
 - **One rule, one function.** Business rules live once in `src/domain`, deterministic and tested without rendering. Day Cleared and the streaks use `dayOutcome` and `dayProgress` and nothing else.
