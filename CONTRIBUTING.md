@@ -69,6 +69,7 @@ On Windows, set `TZ` in PowerShell (`$env:TZ='Pacific/Kiritimati'`), and keep LF
   - Personal overrides go in the Git-ignored `.claude/settings.local.json`.
 - Isolated agent worktrees (`claude -w <name>`) live in `.claude/worktrees/`, which Git, ESLint, Prettier and Jest ignore. Run `npm ci` in each new worktree.
 - Agent changes follow the same checks, branch and review rules as any other change.
+- In an overnight run, agents never push or merge. lifeos-loop (kept outside this repo) pushes, opens the pull request and squash-merges only after its checks, Codex's review and CI pass.
 
 ## Rules every change keeps
 
