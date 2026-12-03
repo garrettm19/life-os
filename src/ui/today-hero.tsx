@@ -175,57 +175,80 @@ export function TodayHero({
         depth.card,
         cleared ? mint : sunrise,
       ]}>
+      {/* Week is a screen, not a tab: the link at the headline's end opens it on top of Today, so Back
+          returns here. It sits in this row, not over the card, so its 44 pt target is its own and
+          never reaches the Finish yesterday line below. */}
       <View
-        accessible
-        accessibilityRole="header"
-        accessibilityLabel={leadLabel(lead)}
-        style={{ gap: 2, paddingRight: 100 }}>
-        {cleared ? (
-          <View style={{ alignItems: 'flex-start' }}>
-            <ClearedTitle animate={celebrate} align="left">
-              Day cleared
-            </ClearedTitle>
-          </View>
-        ) : (
-          <Text maxFontSizeMultiplier={1.3} style={type.cardTitle}>
-            {lead.title}
-          </Text>
-        )}
-        {/* The figure under the headline, never as it, with the best run at the line's end. */}
-        {noteRow && (
-          <View style={[styles.spread, { alignItems: 'baseline', columnGap: 8, rowGap: 0 }]}>
-            {lead.figure !== null ? (
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexShrink: 1 }}>
-                <Text
-                  maxFontSizeMultiplier={1.6}
-                  style={{
-                    ...fonts.figureHeavy,
-                    fontSize: 44,
-                    lineHeight: 50,
-                    color: palette.doneText,
-                  }}>
-                  {lead.figure}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          // The target reaches into the card's corner; the 2 pt keeps it off the Finish line's.
+          marginTop: -10,
+          marginRight: -10,
+          marginBottom: finish ? 2 : 0,
+        }}>
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={leadLabel(lead)}
+          style={{ gap: 2, flex: 1, paddingTop: 10 }}>
+          {cleared ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <ClearedTitle animate={celebrate} align="left">
+                Day cleared
+              </ClearedTitle>
+            </View>
+          ) : (
+            <Text maxFontSizeMultiplier={1.3} style={type.cardTitle}>
+              {lead.title}
+            </Text>
+          )}
+          {/* The figure under the headline, never as it, with the best run at the line's end. */}
+          {noteRow && (
+            <View style={[styles.spread, { alignItems: 'baseline', columnGap: 8, rowGap: 0 }]}>
+              {lead.figure !== null ? (
+                <View
+                  style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexShrink: 1 }}>
+                  <Text
+                    maxFontSizeMultiplier={1.6}
+                    style={{
+                      ...fonts.figureHeavy,
+                      fontSize: 44,
+                      lineHeight: 50,
+                      color: palette.doneText,
+                    }}>
+                    {lead.figure}
+                  </Text>
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={{
+                      ...fonts.semibold,
+                      fontSize: 17,
+                      lineHeight: 22,
+                      color: palette.label2,
+                      flexShrink: 1,
+                    }}>
+                    {lead.unit}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={{ ...type.muted, color: palette.label2, flexShrink: 1 }}>
+                  {lead.note ?? ''}
                 </Text>
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  style={{
-                    ...fonts.semibold,
-                    fontSize: 17,
-                    lineHeight: 22,
-                    color: palette.label2,
-                    flexShrink: 1,
-                  }}>
-                  {lead.unit}
-                </Text>
-              </View>
-            ) : (
-              <Text style={{ ...type.muted, color: palette.label2, flexShrink: 1 }}>
-                {lead.note ?? ''}
-              </Text>
-            )}
-            {!finish && bestText}
-          </View>
-        )}
+              )}
+              {!finish && bestText}
+            </View>
+          )}
+        </View>
+        <Link href="/week" asChild accessibilityLabel="This week">
+          <PressableScale
+            accessibilityRole="link"
+            style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
+            <Text maxFontSizeMultiplier={1.15} style={{ ...type.meta, ...fonts.semibold }}>
+              This week ›
+            </Text>
+          </PressableScale>
+        </Link>
       </View>
       {finish && (
         <View
@@ -266,18 +289,6 @@ export function TodayHero({
         style={{ paddingVertical: 2 }}>
         <WeekStrip days={week} size={32} standalone={false} />
       </PressableScale>
-      {/* Week is a screen, not a tab: this link in the card's corner opens it on top of Today, so
-          Back returns here. It adds no row. */}
-      <Link href="/week" asChild accessibilityLabel="This week">
-        <PressableScale
-          accessibilityRole="link"
-          containerStyle={{ position: 'absolute', top: 4, right: 8 }}
-          style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
-          <Text maxFontSizeMultiplier={1.15} style={{ ...type.meta, ...fonts.semibold }}>
-            This week ›
-          </Text>
-        </PressableScale>
-      </Link>
       {counts && !cleared && (
         <View
           style={{
