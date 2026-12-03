@@ -8,7 +8,7 @@ import {
   recentMornings,
 } from './anchor';
 import { careerProgress, careerRoutines } from './career';
-import { recordedDaysOf } from './focus-evidence';
+import { RecordedDays, recordedDaysOf } from './focus-evidence';
 import { weightChange, weightHistory } from './measurements';
 import {
   Routine,
@@ -1257,32 +1257,9 @@ export type HabitsCard = CardText & {
 export function habitsCard(state: State, window: RangeWindow, days: StudyDays): HabitsCard {
   const rows: HabitRow[] = [];
   const routines = state.programs.flatMap((p) => p.routines);
-  // An optional study objective is left out of the Study tile and card, so it is read like every
-  // other optional routine: by its recorded days.
-  const byStreak = (r: Routine) => !!r.study && days.counted.has(r.id);
-  const recorded = recordedDaysOf(
-    state,
-    routines.filter((r) => !byStreak(r)),
-    window.from,
-    window.to,
-    window.to,
-    new Set(routines.filter((r) => r.optional).map((r) => r.id)),
-    // A workout that only hosts bundled steps is a container, never a habit row by itself.
-    true,
-  );
+  const counts = habitCounts(state, window, days);
   for (const routine of routines) {
-    const calendar = byStreak(routine) ? days.calendars.get(routine.id) : undefined;
-    const { done, due } = calendar
-      ? calendar.days
-          .filter((d) => within(d.date, window.from, window.to))
-          .reduce(
-            (acc, d) => ({
-              done: acc.done + (d.mark === 'completed' ? 1 : 0),
-              due: acc.due + (d.mark === 'completed' || d.mark === 'missed' ? 1 : 0),
-            }),
-            { done: 0, due: 0 },
-          )
-      : recorded.get(routine.id)!;
+    const { done, due } = counts.get(routine.id)!;
     if (!due) continue;
     rows.push({
       routineId: routine.id,
@@ -1294,6 +1271,58 @@ export function habitsCard(state: State, window: RangeWindow, days: StudyDays): 
       private: !!routine.private,
     });
   }
+  return habitsRows(window, rows);
+}
+
+/** Whether a routine is read by the study streak's calendar (a required study objective). */
+export const readByStreak = (days: StudyDays, r: Routine) => !!r.study && days.counted.has(r.id);
+
+/**
+ * Every routine's done and due days in the range: the one counting rule behind the Habits bars and a
+ * routine's own history page. A required study objective is read by the study streak's calendar,
+ * every other routine by its recorded days.
+ */
+export function habitCounts(
+  state: State,
+  window: RangeWindow,
+  days: StudyDays,
+): Map<string, RecordedDays> {
+  const routines = state.programs.flatMap((p) => p.routines);
+  // An optional study objective is left out of the Study tile and card, so it is read like every
+  // other optional routine: by its recorded days.
+  const byStreak = (r: Routine) => readByStreak(days, r);
+  const recorded = recordedDaysOf(
+    state,
+    routines.filter((r) => !byStreak(r)),
+    window.from,
+    window.to,
+    window.to,
+    new Set(routines.filter((r) => r.optional).map((r) => r.id)),
+    // A workout that only hosts bundled steps is a container, never a habit row by itself.
+    true,
+  );
+  const counts = new Map<string, RecordedDays>();
+  for (const routine of routines) {
+    const calendar = byStreak(routine) ? days.calendars.get(routine.id) : undefined;
+    counts.set(
+      routine.id,
+      calendar
+        ? calendar.days
+            .filter((d) => within(d.date, window.from, window.to))
+            .reduce(
+              (acc, d) => ({
+                done: acc.done + (d.mark === 'completed' ? 1 : 0),
+                due: acc.due + (d.mark === 'completed' || d.mark === 'missed' ? 1 : 0),
+              }),
+              { done: 0, due: 0 },
+            )
+        : recorded.get(routine.id)!,
+    );
+  }
+  return counts;
+}
+
+function habitsRows(window: RangeWindow, rows: HabitRow[]): HabitsCard {
   // Required habits first, then optional ones, each most done first (over more days when the share
   // is the same): the top bar is the habit the headline names.
   rows.sort(

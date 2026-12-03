@@ -1,0 +1,128 @@
+import { describe, expect, it } from '@jest/globals';
+import { demoState } from '../demo';
+import { PROGRESS_RANGES, ProgressRange, habitsCard, rangeWindow, studyDays } from '../progress';
+import { historyDayLabel, historyMonth, routineHistory } from '../routine-history';
+
+const TODAY = '2026-11-11';
+const state = demoState(TODAY);
+const routines = state.programs.flatMap((p) => p.routines);
+const RANGES = PROGRESS_RANGES.map((r) => r.value);
+
+function history(id: string, range: ProgressRange = '12w') {
+  const h = routineHistory(state, id, range, TODAY);
+  if (!h) throw new Error(`no routine ${id}`);
+  return h;
+}
+
+describe('routine history', () => {
+  it('has the same done and due as the Progress habit bars for every routine and range', () => {
+    expect(routines.length).toBeGreaterThan(5);
+    let withRows = 0;
+    for (const range of RANGES) {
+      const window = rangeWindow(range, TODAY);
+      const rows = habitsCard(state, window, studyDays(state, window)).rows;
+      for (const routine of routines) {
+        const row = rows.find((r) => r.routineId === routine.id);
+        const h = history(routine.id, range);
+        expect({ id: routine.id, range, done: h.done, due: h.due }).toEqual({
+          id: routine.id,
+          range,
+          done: row?.done ?? 0,
+          due: row?.due ?? 0,
+        });
+        if (row) withRows++;
+      }
+    }
+    expect(withRows).toBeGreaterThan(10);
+  });
+
+  it('says the habit bar sentence, or that nothing was recorded', () => {
+    const window = rangeWindow('12w', TODAY);
+    const row = habitsCard(state, window, studyDays(state, window)).rows[0];
+    const h = history(row.routineId);
+    expect(h.sentence).toBe(
+      `Done on ${row.done} of ${row.due} ${row.due === 1 ? 'day' : 'days'} in the last 12 weeks`,
+    );
+    const quiet = { ...state, days: {} };
+    const none = routineHistory(quiet, row.routineId, '4w', TODAY)!;
+    expect(none.sentence).toBe('Nothing recorded in the last 4 weeks');
+    expect(none.lastDoneText).toBeNull();
+    expect(none.marks.size).toBe(0);
+    expect(none.months).toEqual(['2026-11']);
+  });
+
+  it('has no page for an unknown routine', () => {
+    expect(routineHistory(state, 'nope', '4w', TODAY)).toBeNull();
+  });
+
+  it('marks done and skipped days, and says when it was last done', () => {
+    // The first routine that was both done and skipped somewhere in the demo.
+    const found = routines
+      .map((r) => history(r.id, '1y'))
+      .find(
+        (h) => [...h.marks.values()].includes('skipped') && [...h.marks.values()].includes('done'),
+      );
+    expect(found).toBeDefined();
+    const h = found!;
+    const done = [...h.marks].filter(([, m]) => m === 'done').map(([d]) => d);
+    expect(h.lastDone).toBe(done.sort().at(-1));
+    expect(h.lastDoneText).toMatch(/^Last done [A-Z][a-z]{2} \d{1,2}/);
+    const month = h.months.at(-1)!;
+    const days = historyMonth(h, month, TODAY);
+    expect(days[0].date).toBe(`${month}-01`);
+    expect(days.every((d) => d.later === d.date > TODAY)).toBe(true);
+    const skipped = [...h.marks].find(([, m]) => m === 'skipped')!;
+    const label = historyDayLabel({
+      date: skipped[0],
+      mark: 'skipped',
+      today: false,
+      later: false,
+    });
+    expect(label).toMatch(/^[A-Z][a-z]+ \d{1,2}, skipped$/);
+  });
+
+  it('counts the marks in a range the way it counts done and due', () => {
+    for (const routine of routines) {
+      const h = history(routine.id, '1y');
+      const from = rangeWindow('1y', TODAY).from;
+      const doneMarks = [...h.marks].filter(([d, m]) => m === 'done' && d >= from).length;
+      // Every counted done day is a mark; study routines read by the streak calendar agree too.
+      expect(doneMarks).toBe(h.done);
+    }
+  });
+
+  it('starts the calendar at the first month the routine was recorded', () => {
+    for (const routine of routines) {
+      const h = history(routine.id, '1y');
+      expect(h.months.at(-1)).toBe('2026-11');
+      const first = [...h.marks.keys()].sort()[0];
+      if (first) expect(h.months[0] <= first.slice(0, 7)).toBe(true);
+      expect(h.months).toEqual([...h.months].sort());
+    }
+  });
+
+  it('labels an unmarked day neutrally, never as a miss', () => {
+    const plain = { date: '2026-11-03', mark: null, today: false, later: false } as const;
+    expect(historyDayLabel(plain)).toBe('November 3, nothing recorded');
+    expect(historyDayLabel({ ...plain, mark: 'done' })).toBe('November 3, done');
+    expect(historyDayLabel({ ...plain, date: '2026-11-11', today: true })).toBe(
+      'November 11, today',
+    );
+    expect(historyDayLabel({ ...plain, date: '2026-11-20', later: true })).toBe(
+      'November 20, still to come',
+    );
+  });
+
+  it('never changes the saved state', () => {
+    const before = JSON.stringify(state);
+    for (const routine of routines) history(routine.id, '1y');
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
+  it('reads the schedule and program in words', () => {
+    const h = history(routines[0].id);
+    expect(h.title).toBe(routines[0].title);
+    expect(h.program).toBe(state.programs.find((p) => p.routines.includes(routines[0]))!.title);
+    expect(h.schedule.length).toBeGreaterThan(0);
+  });
+});

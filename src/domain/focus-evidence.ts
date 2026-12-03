@@ -87,6 +87,43 @@ export function recordedDaysOf(
   asDayCleared = false,
 ): Map<string, RecordedDays> {
   const counts = new Map(routines.map((r): [string, RecordedDays] => [r.id, { done: 0, due: 0 }]));
+  recordedDayMarks(
+    state,
+    routines,
+    from,
+    today,
+    to,
+    withOptional,
+    asDayCleared,
+    (routineId, _date, mark) => {
+      const count = counts.get(routineId)!;
+      if (mark.status === 'done') count.done++;
+      if (mark.due) count.due++;
+    },
+  );
+  return counts;
+}
+
+/** One routine's occurrence on one recorded day, and whether it counted as due. */
+export type DayMark = { status: Block['status']; due: boolean };
+
+/**
+ * The one walk behind `recordedDaysOf`: calls `visit` once for each routine's first occurrence on
+ * each stored day in [from, to] through today, with its status and whether it was due (a done one
+ * always is). The per-day marks of a routine's page and its totals come from this same reading, so
+ * they cannot disagree.
+ */
+export function recordedDayMarks(
+  state: State,
+  routines: Routine[],
+  from: string,
+  today: string,
+  to: string,
+  withOptional: ReadonlySet<string>,
+  asDayCleared: boolean,
+  visit: (routineId: string, date: string, mark: DayMark) => void,
+): void {
+  const ids = new Set(routines.map((r) => r.id));
   const end = to < today ? to : today;
   // Only recorded days can count, so the stored days are read instead of every calendar date.
   for (const [date, day] of Object.entries(state.days)) {
@@ -96,7 +133,7 @@ export function recordedDaysOf(
     const take = (routineId: string | null, item: Pick<Block, 'status'>, optional: boolean) => {
       if (
         routineId !== null &&
-        counts.has(routineId) &&
+        ids.has(routineId) &&
         !first.has(routineId) &&
         (withOptional.has(routineId) || !optional)
       )
@@ -108,20 +145,15 @@ export function recordedDaysOf(
       for (const step of b.bundledSteps ?? [])
         take(step.routineId, step, !!step.optional || !!b.optional);
     for (const [routineId, block] of first) {
-      const count = counts.get(routineId)!;
-      if (block.status === 'done') {
-        count.done++;
-        count.due++;
-      } else if (
-        !day.protection &&
-        !(date === today && block.status === 'planned') &&
-        // Day Cleared excuses a skip: it is not due there, so it is never a miss here either.
-        !(asDayCleared && block.status === 'skipped')
-      )
-        count.due++;
+      const due =
+        block.status === 'done' ||
+        (!day.protection &&
+          !(date === today && block.status === 'planned') &&
+          // Day Cleared excuses a skip: it is not due there, so it is never a miss here either.
+          !(asDayCleared && block.status === 'skipped'));
+      visit(routineId, date, { status: block.status, due });
     }
   }
-  return counts;
 }
 
 /**
