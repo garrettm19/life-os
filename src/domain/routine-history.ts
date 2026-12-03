@@ -36,7 +36,11 @@ export type RoutineHistory = {
   range: ProgressRange;
   done: number;
   due: number;
-  /** "Done on 18 of 22 days in the last 12 weeks", or "Nothing recorded in the last 12 weeks". */
+  /**
+   * "Done on 18 of 22 days in the last 12 weeks"; "All 3 recorded days were skipped in the last 4
+   * weeks" when every day it was recorded done or skipped in the range was skipped; or "Nothing
+   * recorded in the last 12 weeks".
+   */
   sentence: string;
   /** The latest day it was done, ever; null when it never was. */
   lastDone: string | null;
@@ -210,6 +214,23 @@ export function routineHistory(
   for (const [date, mark] of marks)
     if (mark === 'done' && (!lastDone || date > lastDone)) lastDone = date;
   const thisMonth = monthOf(today);
+  // Skips are excused from due, so a range of only skips is 0 of 0; say what was recorded instead.
+  let skipped = 0;
+  let doneDays = 0;
+  recordedDayMarks(
+    state,
+    [routine],
+    window.from,
+    today,
+    window.to,
+    new Set([routine.id]),
+    true,
+    (_id, _date, mark) => {
+      if (mark.status === 'skipped') skipped++;
+      else if (mark.status === 'done') doneDays++;
+    },
+  );
+  const within = window.words.within;
   return {
     routineId: routine.id,
     title: routine.title,
@@ -219,8 +240,12 @@ export function routineHistory(
     done,
     due,
     sentence: due
-      ? `Done on ${done} of ${plural(due, 'day')} ${window.words.within}`
-      : `Nothing recorded ${window.words.within}`,
+      ? `Done on ${done} of ${plural(due, 'day')} ${within}`
+      : skipped && !doneDays
+        ? skipped === 1
+          ? `The only recorded day was skipped ${within}`
+          : `All ${skipped} recorded days were skipped ${within}`
+        : `Nothing recorded ${within}`,
     lastDone,
     lastDoneText: lastDone ? `Last done ${dateText(lastDone, today)}` : null,
     marks,

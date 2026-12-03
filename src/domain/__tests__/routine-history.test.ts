@@ -354,3 +354,38 @@ describe('a routine whose recording type changed', () => {
     },
   );
 });
+
+describe('a range where every recorded day was skipped', () => {
+  // Skips are excused like Day Cleared, so done and due are 0 of 0; the sentence still says what was
+  // recorded, in neutral words, instead of "Nothing recorded".
+  function skippedOnly(count: number) {
+    const s = structuredClone(state);
+    const id = 'demo-mobility';
+    const window = rangeWindow('4w', TODAY);
+    let kept = 0;
+    for (const date of Object.keys(s.days).sort().reverse()) {
+      if (date < window.from || date > TODAY) continue;
+      const day = s.days[date];
+      const keep = date < TODAY && kept < count && day.blocks.some((b) => b.routineId === id);
+      day.blocks = day.blocks.filter((b) => b.routineId !== id || keep);
+      if (keep) {
+        kept++;
+        for (const b of day.blocks) if (b.routineId === id) b.status = 'skipped';
+      }
+    }
+    expect(kept).toBe(count);
+    const row = habitsCard(s, window, studyDays(s, window)).rows.find((r) => r.routineId === id);
+    const h = routineHistory(s, id, '4w', TODAY)!;
+    expect({ done: h.done, due: h.due }).toEqual({ done: row?.done ?? 0, due: row?.due ?? 0 });
+    expect({ done: h.done, due: h.due }).toEqual({ done: 0, due: 0 });
+    return h.sentence;
+  }
+
+  it('says all of them were skipped', () => {
+    expect(skippedOnly(3)).toBe('All 3 recorded days were skipped in the last 4 weeks');
+  });
+
+  it('says the only one was skipped', () => {
+    expect(skippedOnly(1)).toBe('The only recorded day was skipped in the last 4 weeks');
+  });
+});
