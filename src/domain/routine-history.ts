@@ -19,8 +19,10 @@ import { setsText } from './workouts';
 // One routine's history: how it is going in a range and which days it was done or skipped. Done and
 // due are `habitCounts`, the very figures the Progress habit bars show, so the page can never count
 // differently; the calendar's marks are read from the same recorded days (`recordedDayMarks`) and,
-// for a required study routine, from the study calendar. Nothing here is stored or scored, and a day
-// with nothing recorded is never a miss.
+// for a required study routine, from the study calendar. The marks are the saved statuses of the
+// routine's occurrences, whatever its optional flag is now, so an edit never hides history (ADR 4);
+// only done and due follow the habit bars' rule. Nothing here is stored or scored, and a day with
+// nothing recorded is never a miss.
 
 export type RoutineMark = 'done' | 'skipped';
 
@@ -99,7 +101,8 @@ function markDays(
     earliest,
     today,
     today,
-    new Set(routine.optional ? [routine.id] : []),
+    // Every saved occurrence, whatever the routine's optional flag is now: an edit never hides one.
+    new Set([routine.id]),
     true,
     (_id, date, mark) => {
       seen(date);

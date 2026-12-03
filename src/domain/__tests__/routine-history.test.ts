@@ -304,3 +304,37 @@ describe('a required study routine', () => {
     expect([...h.marks.values()].every((m) => m === 'done')).toBe(true);
   });
 });
+
+describe('a routine made required after it was optional', () => {
+  // Edits never hide history (ADR 4): the marks are the saved statuses of its occurrences, whatever
+  // the routine's optional flag is now. Only done and due follow the habit bars' rule.
+  it('keeps its earlier months, marks and Last done', () => {
+    const s = structuredClone(state);
+    const routine = s.programs.flatMap((p) => p.routines).find((r) => r.id === 'demo-weigh-in')!;
+    expect(routine.optional).toBe(true);
+    const dates = Object.keys(s.days)
+      .filter((d) => d < TODAY && s.days[d].blocks.some((b) => b.routineId === routine.id))
+      .sort();
+    const [skippedOn, doneOn] = [dates[0], dates.at(-1)!];
+    for (const [date, status] of [
+      [skippedOn, 'skipped'],
+      [doneOn, 'done'],
+    ] as const) {
+      const block = s.days[date].blocks.find((b) => b.routineId === routine.id)!;
+      block.optional = true;
+      block.status = status;
+    }
+    const before = routineHistory(s, routine.id, '1y', TODAY)!;
+    expect(before.marks.get(skippedOn)).toBe('skipped');
+    expect(before.marks.get(doneOn)).toBe('done');
+    expect(before.lastDone).toBe(doneOn);
+    expect(before.months[0]).toBe(skippedOn.slice(0, 7));
+
+    routine.optional = false;
+    const after = routineHistory(s, routine.id, '1y', TODAY)!;
+    expect([...after.marks].sort()).toEqual([...before.marks].sort());
+    expect(after.months).toEqual(before.months);
+    expect(after.lastDone).toBe(before.lastDone);
+    expect(after.lastDoneText).toBe(before.lastDoneText);
+  });
+});
