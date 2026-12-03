@@ -508,6 +508,11 @@ export function NavTabs() {
                 href={l.href}
                 dismissTo
                 asChild
+                // Week and a day opened from it sit on top of Today. From a dated Today the link
+                // below would match the screen it is on, so clear back to the first screen first.
+                onPress={() => {
+                  if (l.href === '/' && router.canDismiss()) router.dismissAll();
+                }}
                 accessibilityLabel={l.title}
                 style={{ flex: 1 }}>
                 <Pressable
