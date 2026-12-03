@@ -165,3 +165,22 @@ test('History with unsaved edits asks first, and opens the page once they are di
   await expect(page).toHaveURL(/\/programs$/);
   expect(await savedText(page)).toBe(before);
 });
+
+test('a day still to come shows its date but is not a button', async ({ page }) => {
+  const state = demoState(TODAY);
+  const routine = state.programs.flatMap((p) => p.routines)[0];
+  await seed(page, state, { clock: NINE, route: `/routine?id=${routine.id}` });
+  const later = page.getByTestId('routine-day:2026-11-20');
+  await expect(later).toHaveAttribute('aria-label', 'November 20, still to come');
+  await expect(later).toHaveText('20');
+  await expect(later).not.toHaveAttribute('role', 'button');
+  await expect(page.getByRole('button', { name: 'November 20, still to come' })).toHaveCount(0);
+  await expect(page.getByText('Opens this day on Today.')).toHaveCount(0);
+  await expect(later).not.toHaveAttribute('aria-describedby', /./);
+  await later.click();
+  await expect(page).toHaveURL(/\/routine\?id=/);
+  // A past day is still a button that opens on Today.
+  await expect(
+    page.getByRole('button', { name: /^November 3, (done|skipped|nothing recorded)$/ }),
+  ).toHaveCount(1);
+});

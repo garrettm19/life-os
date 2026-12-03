@@ -45,7 +45,8 @@ function padded(days: HistoryDay[]): (HistoryDay | null)[] {
 /**
  * One routine as a month of days, Monday to Sunday: done days filled, skipped days a ring, every
  * other day a faint date. The arrows move a month at a time, back to the first month the routine
- * was recorded; it opens on this month. Tapping a day opens it on Today.
+ * was recorded; it opens on this month. Tapping a day opens it on Today; a day still to come is
+ * shown, not a button.
  */
 export function RoutineCalendar({
   history,
@@ -96,6 +97,7 @@ export function RoutineCalendar({
         onSelect={(date) => {
           if (date && date <= today) onOpenDay(date);
         }}
+        inert={(d) => d.later}
         testID={(d) => `routine-day:${d.date}`}
         label={historyDayLabel}
         halo={(d) => (d.today ? palette.accent : null)}
