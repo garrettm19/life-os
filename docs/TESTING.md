@@ -87,7 +87,7 @@ await expect
 await page.goto('/');
 ```
 
-`saved(page)` (`e2e/support/storage.ts`) waits for the app's frame and timer before it reads, and `expect.poll` retries until the save has landed. Seeing the change on screen is not enough, because the screen can update before the save does.
+`saved(page)` (`e2e/support/storage.ts`) waits for the app's frame and timer before it reads, and `expect.poll` retries until the save has landed. A tap's pending look shows before the save starts, so what's on screen is not proof the change was saved.
 
 To check that a test waits where it should, slow the page's frames just before the tap, for example by wrapping `requestAnimationFrame` with a 100 ms delay. A test that navigates too early then fails every time.
 
