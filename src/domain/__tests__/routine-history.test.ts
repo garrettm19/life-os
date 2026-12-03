@@ -194,3 +194,72 @@ describe('recent records', () => {
     expect(new Set(records.map((r) => r.id)).size).toBe(records.length);
   });
 });
+
+describe('recent records of two routines that record the same kind', () => {
+  // Two weigh-in routines (and two money routines): each page lists the records logged from its own
+  // occurrences, and a record logged without a routine is on neither.
+  function twoOf(capture: 'weight' | 'money') {
+    const s = structuredClone(state);
+    const program = s.programs.find((p) => p.routines.some((r) => r.capture === capture))!;
+    const first = program.routines.find((r) => r.capture === capture)!;
+    const second = { ...first, id: `${first.id}-second`, title: `${first.title} again` };
+    program.routines.push(second);
+    const date = '2026-11-11';
+    const day = s.days[date];
+    const template = day.blocks[0];
+    const block = (id: string, routineId: string) => ({
+      ...template,
+      id,
+      routineId,
+      programId: program.id,
+      title: id,
+      status: 'done' as const,
+    });
+    day.blocks.push(block('block-first', first.id), block('block-second', second.id));
+    return { s, first, second, date };
+  }
+  const ids = (s: typeof state, id: string) =>
+    routineHistory(s, id, '4w', TODAY)!.recent.map((r) => r.id);
+
+  it('lists each weigh-in on its own routine only', () => {
+    const { s, first, second, date } = twoOf('weight');
+    const weighIn = (id: string, occurrenceId: string | null, minute: number) => ({
+      ...s.measurements[0],
+      id,
+      date,
+      at: `${date}T23:${minute}:00.000Z`,
+      occurrenceId,
+    });
+    s.measurements.push(
+      weighIn('w-first', 'block-first', 10),
+      weighIn('w-second', 'block-second', 20),
+      weighIn('w-loose', null, 30),
+    );
+    expect(ids(s, second.id)).toEqual(['w-second']);
+    const own = ids(s, first.id);
+    expect(own[0]).toBe('w-first');
+    expect(own).not.toContain('w-second');
+    expect(own).not.toContain('w-loose');
+  });
+
+  it('lists each money review on its own routine only', () => {
+    const { s, first, second, date } = twoOf('money');
+    const review = (id: string, occurrenceId: string | null, minute: number) => ({
+      ...s.moneyReviews[0],
+      id,
+      date,
+      at: `${date}T23:${minute}:00.000Z`,
+      occurrenceId,
+    });
+    s.moneyReviews.push(
+      review('m-first', 'block-first', 10),
+      review('m-second', 'block-second', 20),
+      review('m-loose', null, 30),
+    );
+    expect(ids(s, second.id)).toEqual(['m-second']);
+    const own = ids(s, first.id);
+    expect(own[0]).toBe('m-first');
+    expect(own).not.toContain('m-second');
+    expect(own).not.toContain('m-loose');
+  });
+});

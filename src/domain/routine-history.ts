@@ -150,11 +150,21 @@ export function recentRecords(state: State, routine: Routine, today: string): Re
       );
     } else add(a.id, a.date, a.at, `${a.activity} · ${a.minutes} min`);
   }
+  // A weigh-in or money review names no routine, only the occurrence it was logged from: it is this
+  // routine's when that occurrence is one of its blocks. One logged without an occurrence is no
+  // routine's, so two weigh-in routines never list each other's records.
+  const owned = new Set<string>();
+  if (routine.capture === 'weight' || routine.capture === 'money')
+    for (const day of Object.values(state.days))
+      for (const b of day.blocks) if (b.routineId === routine.id) owned.add(b.id);
+  const ours = (occurrenceId: string | null) => occurrenceId !== null && owned.has(occurrenceId);
   if (routine.capture === 'weight')
     for (const m of state.measurements)
-      if (m.kind === 'body-weight') add(m.id, m.date, m.at, `${m.entered.value} ${m.entered.unit}`);
+      if (m.kind === 'body-weight' && ours(m.occurrenceId))
+        add(m.id, m.date, m.at, `${m.entered.value} ${m.entered.unit}`);
   if (routine.capture === 'money')
     for (const r of state.moneyReviews) {
+      if (!ours(r.occurrenceId)) continue;
       const parts = (['debt', 'savings', 'cash'] as const).flatMap((field) =>
         r[field] === null
           ? []
