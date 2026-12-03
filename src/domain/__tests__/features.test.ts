@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { areasInUse, canGenerateDay, canReplanDay, careerLinesInUse, type Area } from '../features';
 import { demoState } from '../demo';
 import { newCircuit } from '../intervals';
+import { generateDay } from '../planner';
 import { Program, Routine, State, emptyState } from '../model';
 import { defaultTradingProfile } from '../trading';
 
@@ -181,6 +182,24 @@ describe('areasInUse', () => {
       expect(canGenerateDay(state, WEDNESDAY)).toBe(true);
       // The weekday scrum is not on a Sunday.
       expect(canGenerateDay(state, SUNDAY)).toBe(false);
+    });
+
+    it('keeps Generate day while it would remove an obsolete commitment', () => {
+      const configured = { ...withRoutine({}), settings: SETTINGS };
+      const generated = generateDay(WEDNESDAY, SETTINGS, configured.programs);
+      expect(generated.blocks.some((b) => b.id === `${WEDNESDAY}:scrum`)).toBe(true);
+      // The Scrum start is cleared in Settings; the saved block is still on the day.
+      const cleared = {
+        ...configured,
+        settings: { ...SETTINGS, scrumStart: null },
+        days: { [WEDNESDAY]: generated },
+      };
+      expect(canGenerateDay(cleared, WEDNESDAY)).toBe(true);
+      // Once regenerated nothing is left to remove, so the action goes away again.
+      const regenerated = generateDay(WEDNESDAY, cleared.settings, cleared.programs, generated);
+      expect(canGenerateDay({ ...cleared, days: { [WEDNESDAY]: regenerated } }, WEDNESDAY)).toBe(
+        false,
+      );
     });
 
     it('offers Replan for a flexible block added by hand', () => {

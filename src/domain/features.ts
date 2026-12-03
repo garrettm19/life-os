@@ -1,7 +1,8 @@
 import { careerProgress, type CareerLine } from './career';
 import { circuitFor } from './intervals';
 import type { Day, Routine, State } from './model';
-import { commitments, movableBlocks } from './planner';
+import { commitments, generateDay, movableBlocks } from './planner';
+import { planKeep } from './rotation';
 import { tradingBook } from './trading';
 
 /**
@@ -48,11 +49,25 @@ export function areasInUse(state: State): AreasInUse {
 }
 
 /**
- * Whether Generate day has anything to place on `date`: a timed routine, or a work commitment set in
- * Settings (a weekday scrum, say), which a checklist-only plan can still have.
+ * Whether Generate day has anything to do on `date`: a timed routine, a work commitment set in
+ * Settings (a weekday scrum, say) that a checklist-only plan can still have, or a saved block that
+ * regenerating would now remove (a Scrum whose start was cleared, which the block editor cannot
+ * delete).
  */
 export function canGenerateDay(state: State, date: string): boolean {
-  return areasInUse(state).timed || commitments(date, state.settings).length > 0;
+  if (areasInUse(state).timed || commitments(date, state.settings).length > 0) return true;
+  const saved = state.days[date];
+  if (!saved) return false;
+  const regenerated = generateDay(
+    date,
+    state.settings,
+    state.programs,
+    saved,
+    undefined,
+    planKeep(state, date),
+  );
+  const kept = new Set(regenerated.blocks.map((b) => b.id));
+  return saved.blocks.some((b) => !kept.has(b.id));
 }
 
 /**
