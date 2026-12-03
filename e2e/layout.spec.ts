@@ -49,6 +49,12 @@ const screens: {
     first: (page) => page.locator('[data-testid="card-mornings"], [data-testid="journey"]').first(),
   },
   {
+    // One routine's History: its sentence, month calendar and recent records.
+    name: 'History',
+    route: '/routine?id=upper',
+    first: (page) => page.getByTestId('routine-sentence'),
+  },
+  {
     name: 'Trading',
     route: '/trading',
     // The status band and I FEEL RUSHED, always on screen.
