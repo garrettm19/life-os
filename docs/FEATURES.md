@@ -10,16 +10,19 @@ The app favors a few meaningful objectives over many checkboxes, keeps missing d
 
 ## Screens
 
-Four tabs, each answering one question:
+Three tabs, each answering one question:
 
 | Tab      | Question              | What it shows                                                                                                         |
 | -------- | --------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Today    | What do I need to do? | A summary card (yesterday, the last seven days, how close today is to cleared), then one list in the order of the day |
-| Week     | When?                 | A read-only Monday to Sunday agenda, with each day's done count and projected workouts                                |
 | Programs | What am I following?  | Every program and routine, where objectives are created, edited and paused                                            |
 | Progress | Am I improving?       | One time range for every chart, key figures, line and column charts of recorded values, and a weekly review           |
 
-Settings opens from the header. Trading opens as a page above the tabs.
+Week is a screen, not a tab: it opens from the "This week" link on Today's summary card. It is a read-only Monday to Sunday agenda, with each day's done count and projected workouts. Settings opens from the header. Trading opens as a page above the tabs.
+
+## Only what you use
+
+Today, habits, workouts and Progress are always on. Study, trading, money, weight, timed blocks (Generate day and Replan), circuits and career show only while an active (not paused) routine uses them, and come back by themselves when one is added. One rule decides it, `areasInUse` in `src/domain/features.ts`, and every screen asks it: Progress tiles and cards, the weigh-in and money check-in records, Today's Generate day and Replan, and the tomorrow preview's timed note. Nothing is deleted or changed in what is saved. Trading is the one area that stays while its routine is paused, so a paused practice keeps its page.
 
 ## Objective types
 

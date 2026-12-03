@@ -1,0 +1,117 @@
+import { test, expect } from '@playwright/test';
+import { Program, Routine, State, emptyState } from '../src/domain/model';
+import { seed } from './support/storage';
+import { openMore } from './support/today';
+
+// Only what you use: a synthetic plan of habits and a strength rotation shows three tabs and none of
+// the optional areas, and an area comes back as soon as a routine of that kind is added.
+
+const NOW = new Date(2026, 10, 9, 9);
+
+function routine(id: string, title: string, extra: Partial<Routine> = {}): Routine {
+  return {
+    id,
+    title,
+    duration: null,
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    preferredStart: null,
+    enabled: true,
+    fixed: false,
+    steps: [],
+    bundledInto: null,
+    checklist: true,
+    ...extra,
+  };
+}
+
+function state(): State {
+  const habits: Program = {
+    id: 'habits',
+    title: 'Habits',
+    group: 'Daily',
+    goalIds: [],
+    routines: [routine('water', 'Drink water'), routine('read', 'Stretch')],
+  };
+  const strength: Program = {
+    id: 'strength',
+    title: 'Strength',
+    group: 'Training',
+    goalIds: [],
+    routines: [
+      routine('push', 'Push day', { weekdays: null }),
+      routine('pull', 'Pull day', { weekdays: null }),
+    ],
+    rotation: { order: ['push', 'pull'], restDays: [0], startWith: null },
+  };
+  return { ...emptyState(), source: 'personal', programs: [habits, strength] };
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+});
+
+test('three tabs, and Week opens from This week on Today', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  const bar = page.getByTestId('tab-bar');
+  await expect(bar.getByRole('link')).toHaveCount(3);
+  await expect(bar.getByRole('link', { name: 'Today', exact: true })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Programs', exact: true })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Progress', exact: true })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Week', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toBeVisible();
+});
+
+test('Week opens on top of Today and Back returns to it', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toBeVisible();
+  // Opened from a tab's screen, Week is a page on top of it: Back, not Settings.
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'This week', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toHaveCount(0);
+});
+
+test('with only habits and a rotation, no optional area shows', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/review' });
+  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
+  for (const id of ['card-study', 'card-trading', 'card-money', 'card-weight', 'card-jobs']) {
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  }
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByText(/trading/i)).toHaveCount(0);
+  await page.goto('/');
+  // The controls live under More for today: open it, or their absence proves nothing.
+  await openMore(page);
+  await expect(page.getByRole('button', { name: 'Add block', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate day', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Replan', exact: true })).toHaveCount(0);
+});
+
+test('a configured commitment keeps Generate day for a checklist-only plan', async ({ page }) => {
+  const base = state();
+  const settings = { ...base.settings, scrumStart: 9 * 60 + 30, scrumDuration: 15 };
+  await seed(page, { ...base, settings }, { clock: NOW, route: '/' });
+  await openMore(page);
+  await expect(page.getByRole('button', { name: 'Generate day', exact: true })).toBeVisible();
+  // Nothing flexible to move yet, so Replan stays away.
+  await expect(page.getByRole('button', { name: 'Replan', exact: true })).toHaveCount(0);
+});
+
+test('adding a study routine in Programs brings the study card to Progress', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/programs' });
+  await page.getByRole('button', { name: 'Add objective', exact: true }).click();
+  await page.getByRole('radio', { name: 'Study session', exact: true }).click();
+  await page.getByRole('radio', { name: 'New program…', exact: true }).click();
+  await page.getByLabel('Program name', { exact: true }).fill('Learning');
+  await page.getByRole('button', { name: 'Every day', exact: true }).click();
+  await page.getByRole('button', { name: 'Save routine', exact: true }).click();
+  // A new study objective opens its plan next: keep the default stages.
+  await page.getByRole('button', { name: 'Save study plan', exact: true }).click();
+  await page.getByRole('link', { name: 'Progress', exact: true }).click();
+  await expect(page.getByTestId('card-study')).toBeVisible();
+});

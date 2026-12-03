@@ -55,6 +55,25 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('the This week link and Hide Finish yesterday keep separate 44-point targets', async ({
+  page,
+}) => {
+  await seed(page, state(), { clock, route: '/' });
+  const week = await page.getByRole('link', { name: 'This week', exact: true }).boundingBox();
+  const hide = await page.getByRole('button', { name: 'Hide Finish yesterday' }).boundingBox();
+  expect(week).not.toBeNull();
+  expect(hide).not.toBeNull();
+  expect(week!.height).toBeGreaterThanOrEqual(44);
+  expect(hide!.height).toBeGreaterThanOrEqual(44);
+  // Neither box reaches into the other, so a tap on one cannot land on the other.
+  const apart =
+    week!.y + week!.height <= hide!.y + 0.5 ||
+    hide!.y + hide!.height <= week!.y + 0.5 ||
+    week!.x + week!.width <= hide!.x + 0.5 ||
+    hide!.x + hide!.width <= week!.x + 0.5;
+  expect(apart).toBe(true);
+});
+
 test('an open yesterday can be finished from Today, and the run comes back', async ({ page }) => {
   await seed(page, state(), { clock, route: '/' });
   const hero = page.getByTestId('today-hero');

@@ -7,6 +7,7 @@ import { useApp } from '../state/app-state';
 import { shortDate } from './chart-scale';
 import { styles } from './components';
 import { fonts, palette, radius, type } from './theme';
+import { useAreas } from './use-areas';
 
 /**
  * "How far you've come": the long view as a scoreboard of big, plain numbers from the records (days
@@ -21,7 +22,16 @@ export function JourneyCard() {
   const today = localDate();
   // Each reads the whole history, so they are worked out once per saved state and day, not again
   // when Progress re-renders for a range or a pending save.
-  const items = useMemo(() => journey(state, today), [state, today]);
+  const areas = useAreas();
+  const items = useMemo(
+    () =>
+      journey(state, today).filter(
+        (h) =>
+          ((h.id !== 'debt' && h.id !== 'savings') || areas.money) &&
+          (h.id !== 'weight' || areas.weight),
+      ),
+    [state, today, areas],
+  );
   const weeks = useMemo(() => clearedByWeek(state, today), [state, today]);
   const headline = useMemo(() => weekHeadline(state, today), [state, today]);
   const since = useMemo(() => startedOn(state, today), [state, today]);

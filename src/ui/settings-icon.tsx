@@ -30,9 +30,8 @@ export function BackIcon() {
   );
 }
 
-const TAB_SYMBOLS: Record<'today' | 'week' | 'programs' | 'progress', SFSymbol> = {
+const TAB_SYMBOLS: Record<'today' | 'programs' | 'progress', SFSymbol> = {
   today: 'sun.max',
-  week: 'calendar',
   programs: 'square.stack',
   progress: 'chart.line.uptrend.xyaxis',
 };
