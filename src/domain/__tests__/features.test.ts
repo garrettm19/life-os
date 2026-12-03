@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { areasInUse, canGenerateDay, canReplanDay, type Area } from '../features';
+import { areasInUse, canGenerateDay, canReplanDay, careerLinesInUse, type Area } from '../features';
 import { demoState } from '../demo';
 import { newCircuit } from '../intervals';
 import { Program, Routine, State, emptyState } from '../model';
@@ -197,6 +197,43 @@ describe('areasInUse', () => {
       const state = withRoutine({ checklist: false, duration: 30 });
       expect(canGenerateDay(state, WEDNESDAY)).toBe(true);
       expect(canReplanDay(state, { date: WEDNESDAY, blocks: [], revisions: [] }, 0)).toBe(true);
+    });
+  });
+
+  describe('careerLinesInUse', () => {
+    const STUDY = {
+      stages: [],
+      at: null,
+      reminders: { start: false, evening: null, stageEnd: false },
+    };
+    const TODAY = '2026-11-09';
+    function both(studyOn: boolean, careerOn: boolean): State {
+      const state = emptyState();
+      state.programs = [
+        {
+          id: 'learn',
+          title: 'Learn',
+          group: 'Daily',
+          goalIds: [],
+          routines: [routine('study', { study: STUDY, enabled: studyOn })],
+        },
+        {
+          id: 'jobs',
+          title: 'Jobs',
+          group: 'Career',
+          goalIds: [],
+          routines: [routine('apply', { enabled: careerOn })],
+        },
+      ];
+      return state;
+    }
+    const ids = (state: State) => careerLinesInUse(state, TODAY, 7).map((l) => l.routineId);
+
+    it('lists each area on its own', () => {
+      expect(ids(both(true, true))).toEqual(['study', 'apply']);
+      expect(ids(both(true, false))).toEqual(['study']);
+      expect(ids(both(false, true))).toEqual(['apply']);
+      expect(ids(both(false, false))).toEqual([]);
     });
   });
 

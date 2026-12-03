@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { calendarDays, displayDate, localDate } from '../domain/model';
 import { withDay } from '../domain/data';
-import { careerProgress } from '../domain/career';
+import { careerLinesInUse } from '../domain/features';
 import { currentPriority, formatMoney, sortedReviews } from '../domain/money';
 import { editBlock, findSlot, generateDay, makeBlock, unconfirmedFixed } from '../domain/planner';
 import { planKeep } from '../domain/rotation';
@@ -142,8 +142,7 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
     : 0;
   const rules = rulesInWindow(state, today).length > 0;
   // Whole Monday-to-Sunday weeks, so the days match Week.
-  const career =
-    (areas.career || areas.study) && careerProgress(state, today, calendarDays(today)).length > 0;
+  const career = careerLinesInUse(state, today, calendarDays(today)).length > 0;
   const details =
     career ||
     weighIns > 0 ||

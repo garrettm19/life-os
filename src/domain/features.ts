@@ -1,3 +1,4 @@
+import { careerProgress, type CareerLine } from './career';
 import { circuitFor } from './intervals';
 import type { Day, Routine, State } from './model';
 import { commitments, movableBlocks } from './planner';
@@ -60,4 +61,14 @@ export function canGenerateDay(state: State, date: string): boolean {
  */
 export function canReplanDay(state: State, day: Day, from: number): boolean {
   return areasInUse(state).timed || movableBlocks(day, from).length > 0;
+}
+
+/**
+ * The study and career lines for Progress: only routines that are in use, so a paused study routine
+ * does not show its calendar beside an active career routine, nor the reverse. The areas stay
+ * independent.
+ */
+export function careerLinesInUse(state: State, today: string, days?: number): CareerLine[] {
+  const on = new Set(state.programs.flatMap((p) => p.routines.filter(active).map((r) => r.id)));
+  return careerProgress(state, today, days).filter((line) => on.has(line.routineId));
 }
