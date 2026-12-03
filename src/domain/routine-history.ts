@@ -150,8 +150,16 @@ export function recentRecords(state: State, routine: Routine, today: string): Re
   }
   for (const s of state.intervalSessions) {
     if (s.routineId !== routine.id) continue;
-    const skipped = s.skipped.length ? ` · ${plural(s.skipped.length, 'interval')} skipped` : '';
-    add(s.id, s.date, s.finishedAt, `Circuit ${clockText(s.plannedSeconds)}${skipped}`);
+    // The planned length is time done only when no interval was skipped.
+    const length = clockText(s.plannedSeconds);
+    add(
+      s.id,
+      s.date,
+      s.finishedAt,
+      s.skipped.length
+        ? `Circuit ${length} planned · ${plural(s.skipped.length, 'interval')} skipped`
+        : `Circuit ${length}`,
+    );
   }
   for (const a of state.activitySessions) {
     if (a.routineId !== routine.id) continue;

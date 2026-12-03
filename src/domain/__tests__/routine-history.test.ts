@@ -389,3 +389,32 @@ describe('a range where every recorded day was skipped', () => {
     expect(skippedOnly(1)).toBe('The only recorded day was skipped in the last 4 weeks');
   });
 });
+
+describe('a circuit in recent records', () => {
+  // The planned length is never presented as time done: it says "planned" when an interval was
+  // skipped, and the full time only when none was.
+  function circuitText(skipped: string[]) {
+    const s = structuredClone(state);
+    const template = s.intervalSessions[0];
+    s.intervalSessions.push({
+      ...template,
+      id: 'interval-newest',
+      date: TODAY,
+      finishedAt: `${TODAY}T23:59:00.000Z`,
+      plannedSeconds: 840,
+      skipped,
+    });
+    const recent = routineHistory(s, template.routineId, '4w', TODAY)!.recent;
+    expect(recent[0].id).toBe('interval-newest');
+    return recent[0].text;
+  }
+
+  it('labels its length as planned when intervals were skipped', () => {
+    expect(circuitText(['a', 'b'])).toBe('Circuit 14:00 planned · 2 intervals skipped');
+    expect(circuitText(['a'])).toBe('Circuit 14:00 planned · 1 interval skipped');
+  });
+
+  it('shows the full time when none was skipped', () => {
+    expect(circuitText([])).toBe('Circuit 14:00');
+  });
+});
