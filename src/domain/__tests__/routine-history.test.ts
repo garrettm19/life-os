@@ -126,3 +126,71 @@ describe('routine history', () => {
     expect(h.schedule.length).toBeGreaterThan(0);
   });
 });
+
+describe('recent records', () => {
+  const recent = (id: string) => history(id, '4w').recent;
+  const idsOf = (ids: (string | null)[]) => [...new Set(ids.filter((i): i is string => !!i))];
+
+  it('lists at most the last 5, newest first, none after today', () => {
+    let listed = 0;
+    for (const routine of routines) {
+      const records = recent(routine.id);
+      expect(records.length).toBeLessThanOrEqual(5);
+      expect(records.map((r) => r.date)).toEqual([...records.map((r) => r.date)].sort().reverse());
+      expect(records.every((r) => r.date <= TODAY && r.text.length > 0)).toBe(true);
+      if (records.length) listed++;
+    }
+    expect(listed).toBeGreaterThan(4);
+  });
+
+  it('reads a strength workout by its date and a lift it finished', () => {
+    const [id] = idsOf(state.workoutSessions.map((s) => s.routineId));
+    const sessions = state.workoutSessions
+      .filter((s) => s.routineId === id && s.status === 'completed')
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const records = recent(id);
+    expect(records[0].date).toBe(sessions[0].date);
+    const lift = sessions[0].exercises.find((e) => e.sets.some((x) => x.done))!;
+    expect(records[0].text).toContain(lift.name);
+    expect(records[0].dateText).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+  });
+
+  it('has records for a circuit, a study session, an activity, a weigh-in and a money review', () => {
+    const kinds = {
+      circuit: idsOf(state.intervalSessions.map((s) => s.routineId)),
+      study: idsOf(state.activitySessions.filter((a) => a.study).map((a) => a.routineId)),
+      activity: idsOf(state.activitySessions.filter((a) => !a.study).map((a) => a.routineId)),
+      weight: routines.filter((r) => r.capture === 'weight').map((r) => r.id),
+      money: routines.filter((r) => r.capture === 'money').map((r) => r.id),
+    };
+    for (const [kind, ids] of Object.entries(kinds)) {
+      expect({ kind, found: ids.length > 0 }).toEqual({ kind, found: true });
+      const records = ids.flatMap((id) => recent(id));
+      expect({ kind, found: records.length > 0 }).toEqual({ kind, found: true });
+    }
+    const study = recent(kinds.study[0])[0].text;
+    expect(study).toMatch(/^Study \d+ min · \d+ of \d+ stages?$/);
+    expect(recent(kinds.circuit[0])[0].text).toMatch(/^Circuit \d+:\d{2}/);
+    expect(recent(kinds.activity[0])[0].text).toMatch(/ · \d+ min$/);
+    expect(recent(kinds.weight[0])[0].text).toMatch(/^\d+(\.\d+)? (lb|kg)$/);
+    expect(recent(kinds.money[0])[0].text).toMatch(/\$|USD|\d/);
+  });
+
+  it('leaves trading reviews out and gives a checklist none', () => {
+    const rules = routines.filter((r) => r.capture === 'rules');
+    expect(state.ruleReviews.length + Object.keys(state.tradingSessions).length).toBeGreaterThan(0);
+    for (const r of rules) expect(recent(r.id)).toEqual([]);
+    const checklist = routines.find((r) => r.checklist && !r.capture && !r.study)!;
+    expect(recent(checklist.id)).toEqual([]);
+  });
+
+  it('keeps only the five newest of many', () => {
+    const [id] = idsOf(state.workoutSessions.map((s) => s.routineId));
+    const sessions = state.workoutSessions.filter(
+      (s) => s.routineId === id && s.status === 'completed',
+    );
+    const records = recent(id);
+    expect(records.length).toBe(Math.min(5, sessions.length));
+    expect(new Set(records.map((r) => r.id)).size).toBe(records.length);
+  });
+});

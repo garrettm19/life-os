@@ -81,6 +81,14 @@ Charts plot recorded values only: no interpolation, no invented points and no sc
 
 The key figures sit in tiles with a small sparkline. A tile that adds up days (Days cleared, Study days) ends its line on the last finished week, or over a year on the last finished four weeks, because the span in progress is only part of one, and says that span in words ("This week so far · 2", or "Last 4 weeks so far · 6" over a year) once it has something and is not the whole figure. The Day Clear streak's line ends on today. These three lines need three points; with fewer the tile shows its figure alone. The streak tile shows the run and the best run, never a change against a range ago, since a run that restarts would only ever count down. Other tiles compare with the previous range in the same units on both sides; over a year, a tile with nothing a year before shows its figure alone. Body weight says which way it moved since the first weigh-in, in the unit it is shown in ("Down 3.2 lb since Sep 30"), and never calls it progress or a setback.
 
+### Routine history
+
+One routine has its own page, `routine/[id]`, opened from the History button in the routine's editor in Programs or by tapping its bar in the Habits card on Progress. It is read-only: opening it saves nothing, and it adds no streak, score or badge. It shows the routine's title, program and schedule in words, then a range (4 weeks, 12 weeks, 1 year, held on the page only) with one sentence in the habit bar's wording ("Done on 18 of 22 days in the last 12 weeks", or "Nothing recorded in the last 12 weeks") and "Last done Oct 20". Done and due are the Habits card's own counts (`habitCounts` in `src/domain/progress.ts`, reading `recordedDaysOf`, and the study calendar for required study routines), so the page can never count differently from the bar.
+
+Below it is a month calendar, Monday first, built like the Day Clear month: done days filled, skipped days a ring, today ringed, every other day a faint date, never shown as a miss. Arrows go back month by month to the first month the routine was recorded, and tapping a day opens it on Today. Every day has a VoiceOver label ("November 3, done"). A required study routine shows done days only, since its calendar cannot tell a skip from a miss.
+
+Routines that keep a record also list their last five, newest first, in the words used elsewhere: a strength workout's finished sets (`setsText`), a timed circuit, a study session, a duration activity, a weigh-in and a money check-in. A checklist keeps none, and trading reviews are left out: Trading has its own screens.
+
 ## Trading
 
 A rules-based session checklist for a trader who wants to keep a written process. It never connects to a broker or reads a market, and every figure is the trader's own report.

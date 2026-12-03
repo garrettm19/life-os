@@ -1,5 +1,7 @@
 import { recordedDayMarks } from './focus-evidence';
+import { clockText } from './intervals';
 import { Routine, State, dateObject, daysBetween, shiftDate } from './model';
+import { formatMoney } from './money';
 import { monthOf } from './objectives';
 import {
   ProgressRange,
@@ -12,6 +14,7 @@ import {
 import { rotationProgram } from './rotation';
 import { routineSummary } from './routines';
 import { studyCalendar } from './study-calendar';
+import { setsText } from './workouts';
 
 // One routine's history: how it is going in a range and which days it was done or skipped. Done and
 // due are `habitCounts`, the very figures the Progress habit bars show, so the page can never count
@@ -41,6 +44,8 @@ export type RoutineHistory = {
   marks: ReadonlyMap<string, RoutineMark>;
   /** The months the calendar can show, oldest first: the first recorded month through today's. */
   months: string[];
+  /** The last records the routine keeps, newest first; empty for a routine that keeps none. */
+  recent: RecentRecord[];
 };
 
 function monthsBetween(first: string, last: string): string[] {
@@ -97,6 +102,72 @@ function markDays(
   return { marks, first };
 }
 
+/** One recent record of a routine, in words. */
+export type RecentRecord = { id: string; date: string; dateText: string; text: string };
+
+/** How many records the page lists. */
+export const RECENT_RECORDS = 5;
+
+/**
+ * The routine's last records, newest first, for the routines that keep one: a strength workout, a
+ * timed circuit, a study session, a duration activity, body weight and a money review. Written with
+ * the helpers that already say them elsewhere. A trading review is left out, and a routine that
+ * keeps nothing (a checklist) has none.
+ */
+export function recentRecords(state: State, routine: Routine, today: string): RecentRecord[] {
+  type Entry = RecentRecord & { at: string };
+  const entries: Entry[] = [];
+  const add = (id: string, date: string, at: string, text: string) => {
+    if (date <= today) entries.push({ id, date, dateText: dateText(date, today), text, at });
+  };
+  for (const s of state.workoutSessions) {
+    if (s.routineId !== routine.id || s.status !== 'completed') continue;
+    const lifts = s.exercises.flatMap((e) => {
+      const sets = e.sets.filter((x) => x.done);
+      return sets.length ? [`${e.name} ${setsText(sets, e.unit)}`] : [];
+    });
+    add(
+      s.id,
+      s.date,
+      s.finishedAt ?? s.startedAt,
+      lifts.length ? lifts.join(' · ') : 'Workout finished',
+    );
+  }
+  for (const s of state.intervalSessions) {
+    if (s.routineId !== routine.id) continue;
+    const skipped = s.skipped.length ? ` · ${plural(s.skipped.length, 'interval')} skipped` : '';
+    add(s.id, s.date, s.finishedAt, `Circuit ${clockText(s.plannedSeconds)}${skipped}`);
+  }
+  for (const a of state.activitySessions) {
+    if (a.routineId !== routine.id) continue;
+    if (a.study) {
+      const done = a.study.stages.filter((x) => x.done).length;
+      add(
+        a.id,
+        a.date,
+        a.at,
+        `Study ${a.minutes} min · ${done} of ${plural(a.study.stages.length, 'stage')}`,
+      );
+    } else add(a.id, a.date, a.at, `${a.activity} · ${a.minutes} min`);
+  }
+  if (routine.capture === 'weight')
+    for (const m of state.measurements)
+      if (m.kind === 'body-weight') add(m.id, m.date, m.at, `${m.entered.value} ${m.entered.unit}`);
+  if (routine.capture === 'money')
+    for (const r of state.moneyReviews) {
+      const parts = (['debt', 'savings', 'cash'] as const).flatMap((field) =>
+        r[field] === null
+          ? []
+          : [`${field[0].toUpperCase()}${field.slice(1)} ${formatMoney(r[field]!, r.currency)}`],
+      );
+      add(r.id, r.date, r.at, parts.length ? parts.join(' · ') : 'Check-in');
+    }
+  return entries
+    .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at))
+    .slice(0, RECENT_RECORDS)
+    .map((e) => ({ id: e.id, date: e.date, dateText: e.dateText, text: e.text }));
+}
+
 /** The routine's page for one range, or null when no routine has this ID. */
 export function routineHistory(
   state: State,
@@ -130,6 +201,7 @@ export function routineHistory(
     lastDone,
     lastDoneText: lastDone ? `Last done ${dateText(lastDone, today)}` : null,
     marks,
+    recent: recentRecords(state, routine, today),
     months: monthsBetween(
       first && monthOf(first) < thisMonth ? monthOf(first) : thisMonth,
       thisMonth,

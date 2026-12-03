@@ -818,6 +818,22 @@ export default function ProgramsScreen() {
         ) : (
           <>
             <Field label="Routine name" value={routineName} onChange={setRoutineName} name />
+            {editing && !creating && (
+              <View style={styles.row}>
+                <Button
+                  secondary
+                  title="History"
+                  label={`History of ${editing.routine.title}`}
+                  onPress={() => {
+                    // Unsaved edits are never dropped silently: the usual discard question first.
+                    if (changed) return setConfirmDiscard(true);
+                    const id = editing.routine.id;
+                    setEditing(null);
+                    router.push({ pathname: '/routine/[id]', params: { id } });
+                  }}
+                />
+              </View>
+            )}
             {editing && inRotation ? (
               <Text style={styles.muted}>
                 Part of the {inRotation.title} rotation: the rotation decides its days.

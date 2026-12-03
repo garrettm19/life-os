@@ -76,6 +76,7 @@ export default function RootLayout() {
               <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="backup" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="export" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="routine/[id]" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="trading" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="bias-board" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="strategy" options={{ animation: 'slide_from_right' }} />
