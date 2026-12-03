@@ -13,7 +13,11 @@
       "Bash(npx prettier *)",
       "Bash(npx playwright test *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr view *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)"
     ],
     "ask": [
       "Bash(git push *)",

@@ -73,6 +73,24 @@ SCREENSHOT_DIR=screenshots/run npx playwright test e2e/screenshots.spec.ts
 
 `SCREENSHOT_WIDTHS=375` and `SCREENSHOT_ONLY=progress,today` narrow a run.
 
+### Waiting for saves
+
+The app applies and saves a change one painted frame after a tap (`afterPaint` in `src/state/app-state.tsx`). A `goto`, `reload` or clock change inside that frame loses the change completely: it never reaches storage, and the next page loads without it. On a fast machine the frame usually wins, so the test passes locally and then fails on a slower CI runner.
+
+So after any tap that changes data, wait for the change to be saved before navigating or changing the clock. Poll the saved state for the change itself:
+
+```ts
+await page.getByRole('button', { name: 'Start rotation', exact: true }).click();
+await expect
+  .poll(async () => (await saved(page)).programs.find((p) => p.id === 'training')!.rotation)
+  .toBeTruthy();
+await page.goto('/');
+```
+
+`saved(page)` (`e2e/support/storage.ts`) waits for the app's frame and timer before it reads, and `expect.poll` retries until the save has landed. Seeing the change on screen is not enough, because the screen can update before the save does.
+
+To check that a test waits where it should, slow the page's frames just before the tap, for example by wrapping `requestAnimationFrame` with a 100 ms delay. A test that navigates too early then fails every time.
+
 ### What browser tests cannot prove
 
 React Native Web is not iOS. A browser pass never proves fonts, Dynamic Type, safe areas, the keyboard, VoiceOver focus order and announcements, long press and haptics, native SQLite, the share sheet and the document picker, notifications, audio, widget rendering and refresh, or speed on the phone.
