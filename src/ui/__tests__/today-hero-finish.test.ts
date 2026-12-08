@@ -81,6 +81,23 @@ describe('the hero with yesterday to finish', () => {
   });
 });
 
+describe('the protection note', () => {
+  const protection = { reason: 'travel', at: '2026-11-21T09:00:00.000Z' };
+  const note = (tree: ReactTestRenderer) => texts(tree).filter((t) => /streak is held/.test(t));
+
+  it('says the streak is held while the day is protected', () => {
+    const progress = { ...cleared, done: 1, remaining: 2, cleared: false, protected: true };
+    const tree = hero(progress, { outcome: 'protected', protection });
+    expect(note(tree)).toHaveLength(1);
+  });
+
+  it('goes once the protected day is cleared: the run advanced, it was not held', () => {
+    const tree = hero({ ...cleared, protected: true }, { outcome: 'cleared', protection });
+    expect(note(tree)).toHaveLength(0);
+    expect(texts(tree).join()).not.toMatch(/Protected/);
+  });
+});
+
 describe('the rings on the hero', () => {
   const open = { ...cleared, done: 1, remaining: 2, cleared: false };
   const openWeek = week.map((d) => (d.today ? { ...d, mark: 'open' as const } : d));

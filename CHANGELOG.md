@@ -11,6 +11,10 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 - When more than one workout rotation rests on a day, their rest-day lines sit together on Today.
 - Today shows the day as a ring that fills with each required Done and closes with a tick when the day is cleared, with the last seven days as small rings that each open their day, and the run and best under them. It replaces the headline sentence and the segmented bar; the celebration now plays once the ring has closed.
 
+### Fixed
+
+- Today no longer says the streak is held once a protected day has been cleared after all.
+
 ### Added
 
 - A History page for one routine, from the History button in its editor on Programs or by tapping its bar on Progress: its schedule, how many days it was done in the last 4 weeks, 12 weeks or year (the same count as the habit bar), and a month calendar of done and skipped days that opens any day on Today. It only reads; nothing is saved by opening it.

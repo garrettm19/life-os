@@ -221,7 +221,8 @@ export function TodayHero({
           </PressableScale>
         </View>
       )}
-      {progress.protected && protection && <ProtectedNote protection={protection} />}
+      {/* By the outcome: a protected day cleared after all advances the run, so nothing is held. */}
+      {outcome === 'protected' && protection && <ProtectedNote protection={protection} />}
       {ringed && (
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Ring
