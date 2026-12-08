@@ -181,8 +181,9 @@ export function TodayHero({
   );
   // Nothing counted and nothing skipped (only optional objectives): no day ring.
   const ringed = progress.total > 0 || progress.skipped > 0;
-  // With yesterday to finish, the next step gives way to the best run.
-  const note = finish && lead.best !== null ? null : lead.note;
+  // With yesterday to finish, the next step gives way to the best run. A clean page is not a next
+  // step, so its words stay.
+  const note = finish && lead.best !== null && !fresh ? null : lead.note;
   const recent = `${weekLabel(week).split('.')[0]}. Streak details.`;
   return (
     <View
