@@ -66,7 +66,14 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { DayNav, PinnedProgress } from '../ui/today-top';
 import { announce } from '../ui/announce';
 import { palette, type, useWash } from '../ui/theme';
-import { doneSets, routineOf, sessionFor, templateFor, undoWorkout } from '../domain/workouts';
+import {
+  doneSets,
+  routineOf,
+  sessionFor,
+  templateFor,
+  topTarget,
+  undoWorkout,
+} from '../domain/workouts';
 import { CATEGORY_LABELS, logFor } from '../domain/lifelog';
 import { evidenceNote, recordKind, type RecordKind } from '../domain/linked';
 import { WorkoutSheet, WorkoutTarget } from '../ui/workout-sheet';
@@ -279,7 +286,8 @@ export default function TodayScreen() {
   const reduced = useReducedMotion();
   const [ringClosed, setRingClosed] = useState<string | null>(null);
   if (ringClosed !== null && celebrated !== ringClosed) setRingClosed(null);
-  const party = partyDue && (reduced || ringClosed === date);
+  // A finished workout ends on its summary first: the celebration waits for that sheet to close.
+  const party = partyDue && !workoutTarget && (reduced || ringClosed === date);
   // How big it is, read from the records each time it draws; never saved.
   const reward = party ? celebrationTier(state, date, today) : null;
   const week = useMemo(() => weekMarks(state, date, today), [state, date, today]);
@@ -479,6 +487,9 @@ export default function TodayScreen() {
       const total = session.exercises.reduce((n, e) => n + e.sets.length, 0);
       return `In progress · ${doneSets(session)} of ${total} sets${moved}`;
     }
+    // The top exercise's target, once it has been done before.
+    const goal = topTarget(state, date, block);
+    if (goal) return `${goal}${moved}`;
     const count = templateFor(state, block.routineId)?.exercises.length ?? 0;
     return `${count} exercise${count === 1 ? '' : 's'}${moved}`;
   };
