@@ -7,6 +7,7 @@ import { useApp } from '../state/app-state';
 import { styles } from './components';
 import { PressableScale } from './motion';
 import { fonts, palette, radius, type } from './theme';
+import { TodaySection } from './today-section';
 import { useAreas } from './use-areas';
 import { useReuseWeek } from './use-reuse-week';
 
@@ -34,7 +35,8 @@ export function TomorrowPreview({ now }: { now: Date }) {
     ? 'protected'
     : `${due} due${preview.items.some((i) => i.kind === 'optional') ? ' · optional too' : ''}`;
   return (
-    <View
+    // A section of its own (it sits in the More fold today, so Today's count leaves it out).
+    <TodaySection
       style={{
         borderWidth: 1,
         borderColor: palette.separator,
@@ -107,6 +109,6 @@ export function TomorrowPreview({ now }: { now: Date }) {
           </Text>
         </View>
       )}
-    </View>
+    </TodaySection>
   );
 }

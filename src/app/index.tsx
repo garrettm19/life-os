@@ -108,6 +108,7 @@ import { CarriedStudyCard } from '../ui/study-card';
 import { StudyRow } from '../ui/study-row';
 import { StudyPlanEditor } from '../ui/study-plan-editor';
 import { TomorrowPreview } from '../ui/tomorrow-preview';
+import { TodaySection } from '../ui/today-section';
 import { useAreas } from '../ui/use-areas';
 import { useReuseWeek } from '../ui/use-reuse-week';
 import { canGenerateDay, canReplanDay } from '../domain/features';
@@ -759,11 +760,17 @@ export default function TodayScreen() {
       }
       onScroll={(y) => setBoardAway(y > boardEnd.current)}
       hideError={editing !== null || restore.pending !== null}>
-      {restore.steps && <RestoreDone steps={restore.steps} close={restore.dismiss} />}
+      {/* Every block drawn in this column is a TodaySection: the complexity budget counts them
+          (docs/DESIGN_SYSTEM.md). Sheets and the celebration sit over the page, so they are not. */}
+      {restore.steps && (
+        <TodaySection>
+          <RestoreDone steps={restore.steps} close={restore.dismiss} />
+        </TodaySection>
+      )}
       {/* With no programs and nothing saved, the setup card below explains the blank day. */}
       {(state.programs.length > 0 || outcome !== 'absent') &&
         !(preparing && outcome === 'absent') && (
-          <View
+          <TodaySection
             onLayout={(e) => {
               boardEnd.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
             }}>
@@ -804,16 +811,16 @@ export default function TodayScreen() {
                 onOpenStreak={() => setStreakOpen(true)}
               />
             )}
-          </View>
+          </TodaySection>
         )}
       {ready && date === yesterday && (
-        <View style={{ alignItems: 'flex-start' }}>
+        <TodaySection style={{ alignItems: 'flex-start' }}>
           <LinkButton
             title="‹ Back to Today"
             label="Back to Today"
             onPress={() => setDate(today)}
           />
-        </View>
+        </TodaySection>
       )}
       {party && (
         <Celebration
@@ -830,65 +837,70 @@ export default function TodayScreen() {
       {carried
         .filter((b) => studyRuns[b.id])
         .map((b) => (
-          <CarriedStudyCard
-            key={b.id}
-            block={b}
-            run={studyRuns[b.id]!}
-            from={weekdayShort(yesterday)}
-            onOpenTimer={() => setStudyTarget({ date: yesterday, block: b })}
-          />
+          <TodaySection key={b.id}>
+            <CarriedStudyCard
+              block={b}
+              run={studyRuns[b.id]!}
+              from={weekdayShort(yesterday)}
+              onOpenTimer={() => setStudyTarget({ date: yesterday, block: b })}
+            />
+          </TodaySection>
         ))}
       {/* Only once saved data has loaded: the static prerender never offers to replace it. */}
       {ready && !state.programs.length && (
-        <View testID="welcome" style={[styles.card, { gap: 14, paddingTop: 22 }]}>
-          <IconTile name="sunrise" tone="accent" size={52} />
-          <View style={{ gap: 4 }}>
-            <Text accessibilityRole="header" style={type.cardTitle}>
-              Welcome to Life OS
-            </Text>
-            <Text style={styles.muted}>
-              Restore your backup, start with your setup, or explore.
-            </Text>
-          </View>
-          {(restore.error ?? setupError) && (
-            <Text accessibilityRole="alert" style={styles.alert}>
-              {restore.error ?? setupError}
-            </Text>
-          )}
-          {/* Your own backup comes first; a setup and the fictional demo are the other choices. */}
-          <View style={{ gap: 6 }}>
-            <Button
-              title="Restore my backup"
-              onPress={() => void restore.choose()}
-              disabled={restore.working}
-            />
-            <Text style={type.caption}>
-              Opens Files: choose your latest Life OS backup and see what it holds before anything
-              is replaced.
-            </Text>
-          </View>
-          <View style={welcomeChoices}>
-            <Row
-              icon="doc"
-              tone="sky"
-              title="Load my setup"
-              detail="Choose your setup file and see what it adds first"
-              onPress={() => void setup.choose()}
-            />
-            {blank && (
-              <>
-                <View style={welcomeLine} />
-                <Row
-                  icon="play"
-                  tone="plum"
-                  title="Explore demo"
-                  detail="A fictional person's six weeks; your setup replaces it later"
-                  onPress={() => void replaceAllState(() => demoState(today), change, sessionStore)}
-                />
-              </>
+        <TodaySection>
+          <View testID="welcome" style={[styles.card, { gap: 14, paddingTop: 22 }]}>
+            <IconTile name="sunrise" tone="accent" size={52} />
+            <View style={{ gap: 4 }}>
+              <Text accessibilityRole="header" style={type.cardTitle}>
+                Welcome to Life OS
+              </Text>
+              <Text style={styles.muted}>
+                Restore your backup, start with your setup, or explore.
+              </Text>
+            </View>
+            {(restore.error ?? setupError) && (
+              <Text accessibilityRole="alert" style={styles.alert}>
+                {restore.error ?? setupError}
+              </Text>
             )}
+            {/* Your own backup comes first; a setup and the fictional demo are the other choices. */}
+            <View style={{ gap: 6 }}>
+              <Button
+                title="Restore my backup"
+                onPress={() => void restore.choose()}
+                disabled={restore.working}
+              />
+              <Text style={type.caption}>
+                Opens Files: choose your latest Life OS backup and see what it holds before anything
+                is replaced.
+              </Text>
+            </View>
+            <View style={welcomeChoices}>
+              <Row
+                icon="doc"
+                tone="sky"
+                title="Load my setup"
+                detail="Choose your setup file and see what it adds first"
+                onPress={() => void setup.choose()}
+              />
+              {blank && (
+                <>
+                  <View style={welcomeLine} />
+                  <Row
+                    icon="play"
+                    tone="plum"
+                    title="Explore demo"
+                    detail="A fictional person's six weeks; your setup replaces it later"
+                    onPress={() =>
+                      void replaceAllState(() => demoState(today), change, sessionStore)
+                    }
+                  />
+                </>
+              )}
+            </View>
           </View>
-        </View>
+        </TodaySection>
       )}
       <RestoreSheet restore={restore} />
       {setup.sheet}
@@ -897,55 +909,61 @@ export default function TodayScreen() {
           in the fold, so a finished day offers no more work above it. A line too long to share
           its row wraps the button under it, never into a narrow column beside it. */}
       {resting.map((p) => (
-        <View
-          key={p.id}
-          testID="rest-day"
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            columnGap: 12,
-            rowGap: 6,
-          }}>
-          <Text style={[type.caption, { flexGrow: 1, flexShrink: 1 }]}>{restDayLine(p)}</Text>
-          {!progress.cleared && trainAnyway(p)}
-        </View>
+        <TodaySection key={p.id}>
+          <View
+            testID="rest-day"
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 12,
+              rowGap: 6,
+            }}>
+            <Text style={[type.caption, { flexGrow: 1, flexShrink: 1 }]}>{restDayLine(p)}</Text>
+            {!progress.cleared && trainAnyway(p)}
+          </View>
+        </TodaySection>
       ))}
       {projectedLines.map((w) => (
-        <Text key={w.program.id} testID="projected-workout" style={type.caption}>
-          {w.program.title} · {w.title}
-          {w.companions.length ? ` + ${w.companions.join(', ')}` : ''} · projected, added on the day
-        </Text>
+        <TodaySection key={w.program.id}>
+          <Text testID="projected-workout" style={type.caption}>
+            {w.program.title} · {w.title}
+            {w.companions.length ? ` + ${w.companions.join(', ')}` : ''} · projected, added on the
+            day
+          </Text>
+        </TodaySection>
       ))}
       {shown.length > 0 && (
-        <RowList
-          testID="today-list"
-          items={shown.map(({ block, rested: r }) =>
-            r
-              ? {
-                  key: `rested:${r.program.id}`,
-                  framed: false,
-                  node: (
-                    <RestedWorkoutRow
-                      title={r.title}
-                      isToday={isToday}
-                      onUndo={() =>
-                        change((s) => trainDay(s, r.program.id, date, new Date().toISOString()))
-                      }
-                    />
-                  ),
-                }
-              : {
-                  key: block!.id,
-                  // The next thing to do sits on the Ember tint (ObjectiveRow frames it).
-                  framed: block === nextUp && block!.status === 'planned',
-                  node: listRow(block!),
-                },
-          )}
-        />
+        <TodaySection>
+          <RowList
+            testID="today-list"
+            items={shown.map(({ block, rested: r }) =>
+              r
+                ? {
+                    key: `rested:${r.program.id}`,
+                    framed: false,
+                    node: (
+                      <RestedWorkoutRow
+                        title={r.title}
+                        isToday={isToday}
+                        onUndo={() =>
+                          change((s) => trainDay(s, r.program.id, date, new Date().toISOString()))
+                        }
+                      />
+                    ),
+                  }
+                : {
+                    key: block!.id,
+                    // The next thing to do sits on the Ember tint (ObjectiveRow frames it).
+                    framed: block === nextUp && block!.status === 'planned',
+                    node: listRow(block!),
+                  },
+            )}
+          />
+        </TodaySection>
       )}
       {timeline.length > 0 && (
-        <View style={styles.section}>
+        <TodaySection style={styles.section}>
           <SectionLabel
             title="Schedule"
             count={`${timeline.filter((b) => b.status === 'done').length}/${timeline.length}`}
@@ -967,10 +985,10 @@ export default function TodayScreen() {
               return { key: b.id, framed: current, node: row(b, sub, current) };
             })}
           />
-        </View>
+        </TodaySection>
       )}
       {unplaced.length > 0 && (
-        <View style={styles.section}>
+        <TodaySection style={styles.section}>
           <SectionLabel title="Needs a time" count={String(unplaced.length)} />
           <RowList
             items={unplaced.map((b) => ({
@@ -988,7 +1006,7 @@ export default function TodayScreen() {
               ),
             }))}
           />
-        </View>
+        </TodaySection>
       )}
       {/* Only today and later can be generated; an earlier day is left as it was recorded. */}
       {/* With nothing set up, the setup card above is the one next step. */}
@@ -1001,145 +1019,149 @@ export default function TodayScreen() {
         !resting.length &&
         !rested.length &&
         !projectedLines.length && (
-          <Text style={styles.muted}>
-            No objectives yet. Open {moreTitle} to plan the day or add a block: the day is yours.
-          </Text>
+          <TodaySection>
+            <Text style={styles.muted}>
+              No objectives yet. Open {moreTitle} to plan the day or add a block: the day is yours.
+            </Text>
+          </TodaySection>
         )}
-      {ready && isToday && <HousekeepingLine now={now} />}
+      {ready && isToday && <HousekeepingLine now={now} />}{' '}
       {/* The list comes first; everything else waits here, one tap away. */}
       {/* Only on an empty device does the welcome card stand alone: with saved days but no
           program, other days, the log and Add block stay one tap away. */}
       {!(ready && isToday && blank) && (
-        <Disclosure title={moreTitle} summary={moreSummary}>
-          <View style={{ gap: 16 }}>
-            {/* The date the header leaves out, other days, and the Day Clear streak's details. */}
-            <View style={[styles.spread, { rowGap: 0 }]}>
-              <DayNav
-                date={date}
-                isToday={isToday}
-                onDate={setDate}
-                onToday={() => setDate(localDate(now))}
-              />
-              {/* On today the hero card above holds the streak and opens its details. */}
-              {!isToday && (
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={streakDetailsLabel(streak)}
-                  onPress={() => setStreakOpen(true)}
-                  style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <Text
-                    style={{
-                      ...type.meta,
-                      color: streak.current > 0 ? palette.label : palette.label3,
-                    }}>
-                    {streakLine(streak)}
-                  </Text>
-                </PressableScale>
-              )}
-            </View>
-            {isToday && (
-              <TodayFocus
-                today={today}
-                canOpen={(b) => !!kindOf(b) && kindOf(b) !== 'study'}
-                onOpen={(b) => openRecord(b, kindOf(b)!)}
-              />
-            )}
-            {priority && <MoneyPriorityCard review={priority} />}
-            {isToday && <TomorrowPreview now={now} />}
-            {/* The log records what happened; it is not part of planning the day. */}
-            <View style={styles.section}>
-              <View style={styles.spread}>
-                <SectionLabel
-                  title="Log"
-                  count={entries.length ? String(entries.length) : undefined}
+        <TodaySection>
+          <Disclosure title={moreTitle} summary={moreSummary}>
+            <View style={{ gap: 16 }}>
+              {/* The date the header leaves out, other days, and the Day Clear streak's details. */}
+              <View style={[styles.spread, { rowGap: 0 }]}>
+                <DayNav
+                  date={date}
+                  isToday={isToday}
+                  onDate={setDate}
+                  onToday={() => setDate(localDate(now))}
                 />
-                <Button
-                  secondary
-                  small
-                  title="Add"
-                  label={isToday ? "Add to today's log" : "Add to this day's log"}
-                  onPress={() => setLogTarget({ date })}
-                />
+                {/* On today the hero card above holds the streak and opens its details. */}
+                {!isToday && (
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={streakDetailsLabel(streak)}
+                    onPress={() => setStreakOpen(true)}
+                    style={{ minHeight: 44, justifyContent: 'center' }}>
+                    <Text
+                      style={{
+                        ...type.meta,
+                        color: streak.current > 0 ? palette.label : palette.label3,
+                      }}>
+                      {streakLine(streak)}
+                    </Text>
+                  </PressableScale>
+                )}
               </View>
-              {entries.map((entry) => (
-                <PressableScale
-                  key={entry.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit log entry: ${entry.text}`}
-                  onPress={() => setLogTarget({ date, entry })}
-                  style={{ minHeight: 44, justifyContent: 'center', paddingVertical: 6, gap: 2 }}>
-                  <Text style={styles.body} numberOfLines={3}>
-                    {entry.text}
-                  </Text>
-                  <Text style={{ ...type.meta }}>
-                    {doneAt(entry.at) ?? ''}
-                    {entry.category ? ` · ${CATEGORY_LABELS[entry.category]}` : ''}
-                  </Text>
-                </PressableScale>
-              ))}
-            </View>
-            <View style={{ gap: 6, marginTop: 4 }}>
-              <Text style={{ ...type.meta, color: palette.label2 }}>Plan this day</Text>
-              <View style={[styles.row, { columnGap: 4 }]}>
-                <Button secondary small title="Add block" onPress={() => open()} />
-                {state.programs.length > 0 && (
-                  <Button
-                    quiet
-                    small
-                    title="Change the order"
-                    label="Change the order of the day"
-                    onPress={() => setOrderOpen(true)}
+              {isToday && (
+                <TodayFocus
+                  today={today}
+                  canOpen={(b) => !!kindOf(b) && kindOf(b) !== 'study'}
+                  onOpen={(b) => openRecord(b, kindOf(b)!)}
+                />
+              )}
+              {priority && <MoneyPriorityCard review={priority} />}
+              {isToday && <TomorrowPreview now={now} />}
+              {/* The log records what happened; it is not part of planning the day. */}
+              <View style={styles.section}>
+                <View style={styles.spread}>
+                  <SectionLabel
+                    title="Log"
+                    count={entries.length ? String(entries.length) : undefined}
                   />
-                )}
-                {/* On a cleared rest day, training anyway is still one tap, here. */}
-                {progress.cleared && resting.map((p) => trainAnyway(p, true))}
-                {/* Generating or replanning a past day would rewrite recorded history. */}
-                {date >= today && canGenerateDay(state, date) && (
                   <Button
-                    quiet
+                    secondary
                     small
-                    title="Generate day"
-                    onPress={() =>
-                      void change((s) =>
-                        withDay(
-                          s,
-                          generateDay(
-                            date,
-                            s.settings,
-                            s.programs,
-                            s.days[date],
-                            undefined,
-                            planKeep(s, date),
-                          ),
-                        ),
-                      )
-                    }
+                    title="Add"
+                    label={isToday ? "Add to today's log" : "Add to this day's log"}
+                    onPress={() => setLogTarget({ date })}
                   />
-                )}
-                {date >= today &&
-                  canReplanDay(state, day, isToday ? minute : state.settings.wake) && (
+                </View>
+                {entries.map((entry) => (
+                  <PressableScale
+                    key={entry.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit log entry: ${entry.text}`}
+                    onPress={() => setLogTarget({ date, entry })}
+                    style={{ minHeight: 44, justifyContent: 'center', paddingVertical: 6, gap: 2 }}>
+                    <Text style={styles.body} numberOfLines={3}>
+                      {entry.text}
+                    </Text>
+                    <Text style={{ ...type.meta }}>
+                      {doneAt(entry.at) ?? ''}
+                      {entry.category ? ` · ${CATEGORY_LABELS[entry.category]}` : ''}
+                    </Text>
+                  </PressableScale>
+                ))}
+              </View>
+              <View style={{ gap: 6, marginTop: 4 }}>
+                <Text style={{ ...type.meta, color: palette.label2 }}>Plan this day</Text>
+                <View style={[styles.row, { columnGap: 4 }]}>
+                  <Button secondary small title="Add block" onPress={() => open()} />
+                  {state.programs.length > 0 && (
                     <Button
                       quiet
                       small
-                      title="Replan"
+                      title="Change the order"
+                      label="Change the order of the day"
+                      onPress={() => setOrderOpen(true)}
+                    />
+                  )}
+                  {/* On a cleared rest day, training anyway is still one tap, here. */}
+                  {progress.cleared && resting.map((p) => trainAnyway(p, true))}
+                  {/* Generating or replanning a past day would rewrite recorded history. */}
+                  {date >= today && canGenerateDay(state, date) && (
+                    <Button
+                      quiet
+                      small
+                      title="Generate day"
                       onPress={() =>
                         void change((s) =>
                           withDay(
                             s,
-                            replanDay(
-                              s.days[date] ?? day,
+                            generateDay(
+                              date,
                               s.settings,
-                              isToday ? minute : s.settings.wake,
+                              s.programs,
+                              s.days[date],
+                              undefined,
+                              planKeep(s, date),
                             ),
                           ),
                         )
                       }
                     />
                   )}
+                  {date >= today &&
+                    canReplanDay(state, day, isToday ? minute : state.settings.wake) && (
+                      <Button
+                        quiet
+                        small
+                        title="Replan"
+                        onPress={() =>
+                          void change((s) =>
+                            withDay(
+                              s,
+                              replanDay(
+                                s.days[date] ?? day,
+                                s.settings,
+                                isToday ? minute : s.settings.wake,
+                              ),
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                </View>
               </View>
             </View>
-          </View>
-        </Disclosure>
+          </Disclosure>
+        </TodaySection>
       )}
       <Sheet
         title={

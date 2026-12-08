@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test';
+import { withDay } from '../src/domain/data';
+import type { State } from '../src/domain/model';
+import { editBlock, makeBlock } from '../src/domain/planner';
+import { DENSE_TODAY, denseState } from './support/dense-state';
+import { seed } from './support/storage';
+
+// The complexity budget (docs/DESIGN_SYSTEM.md): limits that keep the app calm. A change that hits
+// one folds or removes something; it does not raise the number.
+
+/** The budget: the most top-level sections Today shows. */
+const TODAY_SECTION_BUDGET = 7;
+/** The budget: the tab bar has exactly these. */
+const TAB_BUDGET = 3;
+/** The budget: the most switches Settings holds, folded sections included. */
+const SETTINGS_SWITCH_BUDGET = 1;
+
+const NINE = new Date(2026, 10, 9, 9);
+
+test.use({ timezoneId: 'America/New_York' });
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+});
+
+const sections = (page: Page) => page.getByTestId('today-section');
+
+/**
+ * The text of every block in Today's main column that lacks the section marker. A block without it
+ * would not be counted, so there must be none.
+ */
+function unmarked(page: Page): Promise<string[]> {
+  return sections(page)
+    .first()
+    .evaluate((first) =>
+      Array.from(first.parentElement!.children)
+        .filter((el) => el.getAttribute('data-testid') !== 'today-section')
+        .map((el) => el.textContent ?? ''),
+    );
+}
+
+/** Waits for Today's last block, so everything above it has been drawn. */
+async function openToday(page: Page, state: State) {
+  await seed(page, state, { clock: NINE, route: '/' });
+  await expect(page.getByTestId('today-list')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^More for today/ })).toBeVisible();
+}
+
+test('Today stays within its section budget', async ({ page }) => {
+  await openToday(page, denseState());
+  expect(await unmarked(page)).toEqual([]);
+  expect(await sections(page).count()).toBeLessThanOrEqual(TODAY_SECTION_BUDGET);
+});
+
+test('blocks added by hand are counted as sections too', async ({ page }) => {
+  // The dense day has no block still waiting for a time: add one, so that section is drawn.
+  const state = denseState();
+  const day = editBlock(
+    state.days[DENSE_TODAY],
+    makeBlock(`${DENSE_TODAY}:manual:errand`, 'Pick up the parcel', null, 30),
+    state.settings,
+  );
+  await openToday(page, withDay(state, day));
+  for (const name of ['Schedule', 'Needs a time'])
+    await expect(sections(page).filter({ has: page.getByRole('heading', { name }) })).toHaveCount(
+      1,
+    );
+  expect(await unmarked(page)).toEqual([]);
+  expect(await sections(page).count()).toBeLessThanOrEqual(TODAY_SECTION_BUDGET);
+});
+
+test('the welcome card on an empty device is a counted section', async ({ page }) => {
+  // Nothing is seeded: a browser with nothing saved is an empty device.
+  await page.goto('/');
+  await expect(sections(page).filter({ has: page.getByTestId('welcome') })).toHaveCount(1);
+  expect(await unmarked(page)).toEqual([]);
+});
+
+test('the tab bar keeps to its budget', async ({ page }) => {
+  await openToday(page, denseState());
+  await expect(page.getByTestId('tab-bar').getByRole('link')).toHaveCount(TAB_BUDGET);
+});
+
+test('Settings holds no more switches than its budget', async ({ page }) => {
+  await seed(page, denseState(), { clock: NINE, route: '/settings' });
+  await expect(page.getByTestId('about')).toBeVisible();
+  // Every fold is opened, so a switch cannot hide in one.
+  const folded = page.getByRole('button', { expanded: false });
+  await expect(folded.first()).toBeVisible();
+  while (await folded.count()) await folded.first().click();
+  expect(await page.getByRole('switch').count()).toBeLessThanOrEqual(SETTINGS_SWITCH_BUDGET);
+});
