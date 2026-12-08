@@ -1,6 +1,8 @@
 import { Text, View } from 'react-native';
-import { CareerLine, DayMark, careerProgress } from '../domain/career';
+import { CareerLine, DayMark } from '../domain/career';
+import { careerLinesInUse } from '../domain/features';
 import { calendarDays, localDate } from '../domain/model';
+import { studyStreakRoutine } from '../domain/progress';
 import { studyCalendar } from '../domain/study-calendar';
 import { routineOf } from '../domain/workouts';
 import { StudyCalendarView } from './study-calendar';
@@ -112,11 +114,11 @@ function CheckLine({ line }: { line: CareerLine }) {
 export function CareerProgress({ bare = false }: { bare?: boolean }) {
   const { state } = useApp();
   // Whole Monday-to-Sunday weeks, so the days match the calendar above and Week.
-  const lines = careerProgress(state, localDate(), calendarDays(localDate()));
+  const lines = careerLinesInUse(state, localDate(), calendarDays(localDate()));
   if (!lines.length) return null;
-  // The Study tile above shows the first study objective's streak (studyDays in
-  // src/domain/progress.ts), so its calendar leaves it out: each figure once.
-  const onTile = lines.find((l) => l.study)?.routineId;
+  // The Study tile above shows one objective's streak, so that calendar leaves it out: each figure
+  // once.
+  const onTile = studyStreakRoutine(state)?.id;
   const body = (
     <View style={bare ? { gap: 20 } : [styles.card, { gap: 20 }]}>
       {lines.map((line) =>

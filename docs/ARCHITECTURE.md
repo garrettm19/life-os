@@ -1,6 +1,6 @@
 # Architecture
 
-Life OS is an Expo app for iPhone with no backend. This document maps the code: the layers, how a tap travels to storage and the Home Screen, and what each layer is responsible for. The stored data is described in [DATA_MODEL.md](DATA_MODEL.md), the privacy rules in [DATA_PRIVACY.md](DATA_PRIVACY.md), and the reasons behind these choices in [decisions/](decisions/README.md).
+Life OS is an Expo app for iPhone with no backend. This document maps the code: the layers, how a tap travels to storage and the Home Screen, and what each layer is responsible for. The stored data is described in [DATA_MODEL.md](DATA_MODEL.md), the privacy rules in [DATA_PRIVACY.md](DATA_PRIVACY.md), and the reasons behind these choices in [decisions/](decisions/README.md). The direction for the screens is [design/DIRECTION.md](design/DIRECTION.md).
 
 ## Overview
 

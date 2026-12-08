@@ -3,7 +3,7 @@ import { demoState } from '../src/domain/demo';
 import { seed } from './support/storage';
 import { showPaused } from './support/programs';
 
-// Top-level navigation: the four tabs are destinations, not a history. Repeated tab taps must not
+// Top-level navigation: the three tabs are destinations, not a history. Repeated tab taps must not
 // stack copies of the same screen, and Back from a page opened on top returns to where it was
 // opened. The browser clock is Monday, November 9, 2026, 9:00, on the fictional demo.
 
@@ -23,6 +23,12 @@ async function openDemo(page: Page) {
 const copies = (page: Page, title: string) =>
   page.getByRole('heading', { name: title, exact: true, includeHidden: true }).count();
 
+/** Week is a screen, not a tab: Today's "This week" link opens it. */
+async function openWeek(page: Page) {
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toBeVisible();
+}
+
 async function tab(page: Page, name: string, title: string) {
   await page.getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
@@ -37,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 test('switching tabs many times keeps at most one copy of each screen', async ({ page }) => {
   await openDemo(page);
   for (let i = 0; i < 5; i++) {
-    await tab(page, 'Week', 'This week');
+    await openWeek(page);
     await tab(page, 'Progress', 'Progress');
     await tab(page, 'Programs', 'Programs');
     await tab(page, 'Today', TODAY_TITLE);
@@ -47,10 +53,11 @@ test('switching tabs many times keeps at most one copy of each screen', async ({
 
 test('tapping the tab already open does nothing', async ({ page }) => {
   await openDemo(page);
-  await tab(page, 'Week', 'This week');
-  for (let i = 0; i < 5; i++) await page.getByRole('link', { name: 'Week', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'This week', exact: true })).toBeVisible();
-  expect(page.url()).toMatch(/\/week$/);
+  await tab(page, 'Progress', 'Progress');
+  for (let i = 0; i < 5; i++)
+    await page.getByRole('link', { name: 'Progress', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
+  expect(page.url()).toMatch(/\/review$/);
   for (const title of TITLES) expect(await copies(page, title), title).toBeLessThanOrEqual(1);
 });
 
@@ -100,7 +107,7 @@ test('a tab tapped on a page opened on top goes to that tab, without stacking', 
   await tab(page, 'Today', TODAY_TITLE);
   expect(await copies(page, 'Settings')).toBe(0);
   await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
-  await tab(page, 'Week', 'This week');
+  await tab(page, 'Progress', 'Progress');
   expect(await copies(page, 'Settings')).toBe(0);
   for (const title of TITLES) expect(await copies(page, title), title).toBeLessThanOrEqual(1);
 });
@@ -109,7 +116,7 @@ test('a day opened from Week returns to Week, and the Today tab shows the actual
   page,
 }) => {
   await openDemo(page);
-  await tab(page, 'Week', 'This week');
+  await openWeek(page);
   await page.getByRole('link', { name: /^Wed, Nov 11.*Open day$/ }).click();
   await expect(page.getByRole('heading', { name: WED_TITLE, exact: true })).toBeVisible();
   await page.goBack();

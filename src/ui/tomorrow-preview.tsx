@@ -7,6 +7,8 @@ import { useApp } from '../state/app-state';
 import { styles } from './components';
 import { PressableScale } from './motion';
 import { fonts, palette, radius, type } from './theme';
+import { useAreas } from './use-areas';
+import { useReuseWeek } from './use-reuse-week';
 
 function tag(item: PreviewItem): string | null {
   if (item.time) return item.time;
@@ -21,6 +23,8 @@ function tag(item: PreviewItem): string | null {
  */
 export function TomorrowPreview({ now }: { now: Date }) {
   const { state } = useApp();
+  const areas = useAreas();
+  const reuseWeek = useReuseWeek();
   const [open, setOpen] = useState(false);
   const day = localDate(now);
   // Recomputed only when the saved state or the day changes, not on every clock tick.
@@ -91,10 +95,13 @@ export function TomorrowPreview({ now }: { now: Date }) {
             </Text>
           )}
           <Text style={styles.muted}>
-            {preview.items.some((i) => i.kind === 'timed')
+            {preview.items.some((i) => i.kind === 'timed') || !areas.timed
               ? ''
               : 'Timed sessions appear once tomorrow is planned. '}
-            <Link href="/week" dismissTo style={{ color: palette.label, ...fonts.semibold }}>
+            <Link
+              href="/week"
+              onPress={reuseWeek}
+              style={{ color: palette.label, ...fonts.semibold }}>
               Open the week
             </Link>
           </Text>

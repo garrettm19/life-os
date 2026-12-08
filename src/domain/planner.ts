@@ -541,16 +541,9 @@ export function setStatus(
     }),
   };
 }
-export function replanDay(
-  day: Day,
-  settings: Settings,
-  from: number,
-  now = new Date().toISOString(),
-): Day {
-  validateSettings(settings);
-  if (!Number.isInteger(from) || from < 0 || from > 1440)
-    throw new Error('Choose a valid replanning time.');
-  const movable = day.blocks.filter(
+/** The flexible blocks `replanDay` would place again from `from`. */
+export function movableBlocks(day: Day, from: number): Block[] {
+  return day.blocks.filter(
     (b) =>
       !b.fixed &&
       !b.checklist &&
@@ -562,6 +555,17 @@ export function replanDay(
       !b.reason?.startsWith('Choose this') &&
       !b.reason?.startsWith('Confirm meeting'),
   );
+}
+export function replanDay(
+  day: Day,
+  settings: Settings,
+  from: number,
+  now = new Date().toISOString(),
+): Day {
+  validateSettings(settings);
+  if (!Number.isInteger(from) || from < 0 || from > 1440)
+    throw new Error('Choose a valid replanning time.');
+  const movable = movableBlocks(day, from);
   const movableIds = new Set(movable.map((b) => b.id));
   const placed = day.blocks.filter((b) => !movableIds.has(b.id)).map(copyBlock);
   // Fixed commitments with unresolved lengths make automatic placement unsafe. A checklist item

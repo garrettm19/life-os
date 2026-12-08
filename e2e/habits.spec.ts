@@ -71,6 +71,8 @@ test('an optional weigh-in sits in the list, marked Optional, and never blocks D
     page.getByRole('switch', { name: 'Optional, never required for Day Cleared' }),
   ).toBeChecked();
   await page.getByRole('button', { name: 'Save routine', exact: true }).click();
+  // The app saves a frame after the tap: leaving sooner would drop the weigh-in.
+  await expect.poll(async () => (await saved(page)).programs[0].routines.length).toBe(2);
   await page.goto('/');
   // One list, no Optional section: the weigh-in says so quietly in its own caption.
   await expect(

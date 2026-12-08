@@ -18,6 +18,7 @@ import { ConfirmRemove } from './confirm-remove';
 import { Disclosure, LinkButton } from './controls';
 import { newId } from './ids';
 import { palette, type } from './theme';
+import { useAreas } from './use-areas';
 
 /** Starting points the user can edit; choosing one changes nothing on the plan. */
 const IDEAS = [
@@ -115,6 +116,7 @@ function WeeklySheet({ weekStart, close }: { weekStart: string; close: () => voi
  */
 export function CourseCorrection() {
   const { state } = useApp();
+  const areas = useAreas();
   const [editing, setEditing] = useState<string | null>(null);
   // Opened from Today's "Two minutes on your week?": the editor for that week opens at once, once.
   const asked = useLocalSearchParams<{ review?: string }>().review;
@@ -153,12 +155,13 @@ export function CourseCorrection() {
         today,
         focus.startDate > from ? focus.startDate : from,
         to,
+        areas,
       ).filter((line) => line.label !== 'Skill checkpoints')
     : [];
   const earlier = pastReviews(state).filter((r) => r.weekStart !== week);
   const focusTitle = (id: string | null) => state.focuses.find((f) => f.id === id)?.title;
   return (
-    <View style={styles.section}>
+    <View testID="course-correction" style={styles.section}>
       <SectionLabel title="Weekly course correction" />
       <View style={styles.card}>
         {focus && (

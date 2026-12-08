@@ -469,6 +469,14 @@ export type StudyDays = {
   streak: StudyStreak | null;
 };
 
+/**
+ * The study objective whose streak the Study tile shows: the first required one that is not paused.
+ * Progress's study calendar asks this too, to leave out only the streak the tile already shows.
+ */
+export function studyStreakRoutine(state: State): Routine | undefined {
+  return careerRoutines(state).find((r) => r.study && r.enabled);
+}
+
 export function studyDays(state: State, window: RangeWindow): StudyDays {
   const routines = state.programs
     .flatMap((p) => p.routines)
@@ -485,7 +493,7 @@ export function studyDays(state: State, window: RangeWindow): StudyDays {
       else if (day.mark === 'missed' && !marks.has(day.date)) marks.set(day.date, 'missed');
     }
   }
-  const first = routines.find((r) => counted.has(r.id));
+  const shown = studyStreakRoutine(state);
   return {
     routines,
     calendars,
@@ -494,7 +502,7 @@ export function studyDays(state: State, window: RangeWindow): StudyDays {
       const mark = marks.get(date);
       return mark && { eligible: 1, kept: mark === 'kept' ? 1 : 0 };
     }),
-    streak: first ? calendars.get(first.id)!.streak : null,
+    streak: shown ? calendars.get(shown.id)!.streak : null,
   };
 }
 

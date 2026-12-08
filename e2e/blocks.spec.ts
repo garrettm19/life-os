@@ -62,7 +62,9 @@ test('manual conflicting time is rejected and a valid task remains editable', as
   await page.getByRole('button', { name: 'Edit Example focus task' }).click();
   await expect(page.getByLabel('Start time')).toHaveValue('3:00 PM');
   await page.getByRole('button', { name: 'Save block', exact: true }).click();
-  await page.getByRole('link', { name: 'Week', exact: true }).click();
+  // This day is not today, so Today's "This week" link is not on this screen: open Week directly.
+  await saved(page);
+  await page.goto('/week');
   await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
   await page.screenshot({ path: 'test-results/blocks-week.png' });
   await page
@@ -77,7 +79,32 @@ test('manual conflicting time is rejected and a valid task remains editable', as
 test('unscheduled actions can be completed, skipped and undone without inventing calendar time', async ({
   page,
 }) => {
-  await page.goto('/?date=' + date);
+  // One timed routine, on Wednesdays only, so Generate day and Replan are offered and add nothing
+  // to this Monday.
+  const timed = emptyState();
+  timed.source = 'personal';
+  timed.programs = [
+    {
+      id: 'timed',
+      title: 'Timed',
+      group: 'Synthetic',
+      goalIds: [],
+      routines: [
+        {
+          id: 'timed-1',
+          title: 'Example timed routine',
+          duration: 30,
+          weekdays: [3],
+          preferredStart: null,
+          enabled: true,
+          fixed: false,
+          steps: [],
+          bundledInto: null,
+        },
+      ],
+    },
+  ];
+  await seed(page, timed, { route: '/?date=' + date });
   await openMore(page);
   await page.getByRole('button', { name: 'Add block', exact: true }).click();
   await page

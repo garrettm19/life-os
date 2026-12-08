@@ -18,7 +18,7 @@ export function BackIcon() {
 }
 
 /** No symbol on the web: the tab's label carries it. */
-export function TabIcon(_: { name: 'today' | 'week' | 'programs' | 'progress'; on: boolean }) {
+export function TabIcon(_: { name: 'today' | 'programs' | 'progress'; on: boolean }) {
   return null;
 }
 

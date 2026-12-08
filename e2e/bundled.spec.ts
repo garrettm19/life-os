@@ -75,7 +75,7 @@ test('bundled completion is independent, persists through plan changes and backu
     .getByRole('button', { name: 'Undo Accessory practice', exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/bundled-routines.png' });
-  await page.getByRole('link', { name: 'Week', exact: true }).click();
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
   await page.getByRole('button', { name: /^Program coverage/ }).click();
   // One line per program: done against this week's occurrences, then what is still open.
   const coverageCard = page.getByText('Accessory program', { exact: true }).locator('..');
