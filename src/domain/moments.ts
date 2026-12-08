@@ -1,9 +1,19 @@
 import { anchorRoutine, backOnTime, morningOn } from './anchor';
-import { State, dateObject, displayDate, displayTime, shiftDate, weekStartOf } from './model';
+import {
+  SessionExercise,
+  State,
+  dateObject,
+  displayDate,
+  displayTime,
+  shiftDate,
+  weekStartOf,
+} from './model';
 import { weightChange, weightHistory } from './measurements';
 import { formatMoney } from './money';
 import { dayClearRuns, dayClearStreak, dayOutcome } from './objectives';
 import { dateText, weightChangeText } from './progress';
+import { exactWeight } from './records';
+import { liftSets, weighted } from './workouts';
 
 // Progress worth feeling, read only from what was recorded: a lift heavier than every earlier
 // session, the Day Clear streak reaching a new best or a round number, a money review that shows
@@ -36,34 +46,41 @@ const heaviest = (sets: { load: number | null; done: boolean }[]) =>
   );
 
 /**
- * Exercises whose heaviest completed set on `date` beats every earlier completed session of the same
- * exercise in the same unit. A first-ever session is not a best: there is nothing to beat yet.
+ * Lifts whose heaviest completed set on `date` beats every earlier completed session of the same
+ * lift, by the workout records' own comparison (`liftSets`: by ID or name, in either unit). A
+ * first-ever session is not a best: there is nothing to beat yet.
  */
 export function liftBests(state: State, date: string): Moment[] {
   const sessions = state.workoutSessions.filter((s) => s.status === 'completed' && s.date <= date);
   // The bar to beat comes from earlier days only, so a second session today is compared with what
   // was lifted before today, never with this morning's set.
-  const before = new Map<string, number>();
-  const today = new Map<string, { name: string; unit: string; load: number }>();
-  for (const session of sessions)
+  const earlier = sessions.filter((s) => s.date < date);
+  // Today's heaviest set of each lift, whichever block or unit it was logged in.
+  const today = new Map<string, { exercise: SessionExercise; load: number }>();
+  for (const session of sessions.filter((s) => s.date === date))
     for (const exercise of session.exercises) {
       if (exercise.kind === 'time') continue;
-      const load = heaviest(exercise.sets);
-      if (load === null) continue;
-      const key = `${exercise.exerciseId}:${exercise.unit}`;
-      if (session.date < date) before.set(key, Math.max(before.get(key) ?? 0, load));
-      else if (load > (today.get(key)?.load ?? 0))
-        today.set(key, { name: exercise.name, unit: exercise.unit, load });
+      const key = exercise.name.trim().toLowerCase();
+      for (const { load } of exercise.sets.filter(weighted)) {
+        const top = today.get(key);
+        if (!top || exactWeight(load, exercise.unit, top.exercise.unit) > top.load)
+          today.set(key, { exercise, load });
+      }
     }
-  return [...today.entries()]
-    .filter(([key, t]) => before.has(key) && t.load > before.get(key)!)
-    .map(([key, t]) => ({
-      id: `lift:${key}:${date}`,
+  return [...today.values()].flatMap(({ exercise, load }) => {
+    const before = liftSets(earlier, exercise);
+    if (!before.length) return [];
+    const bar = before.reduce((a, b) => (b.load > a.load ? b : a));
+    if (load <= bar.load) return [];
+    return {
+      id: `lift:${exercise.exerciseId}:${exercise.unit}:${date}`,
       kind: 'lift' as const,
       direction: 'up' as const,
-      title: `${t.name} ${t.load} ${t.unit}`,
-      detail: `Heaviest yet, up from ${before.get(key)} ${t.unit}`,
-    }));
+      title: `${exercise.name} ${load} ${exercise.unit}`,
+      // As it was logged: a converted, rounded figure could look no lower than the new one.
+      detail: `Heaviest yet, up from ${bar.set.load} ${bar.unit}`,
+    };
+  });
 }
 
 /** The Day Clear streak through `date`, when that day is cleared and reaches a mark or a new best. */

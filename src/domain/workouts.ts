@@ -318,12 +318,39 @@ export type SetRecord = { heaviest: boolean; oneRepMax: boolean };
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** A set that can hold or beat a record: performed, with at least one rep of a real load. */
-const weighted = (set: LoggedSet): set is LoggedSet & { load: number; reps: number } =>
+export const weighted = (set: LoggedSet): set is LoggedSet & { load: number; reps: number } =>
   set.done && !!set.load && !!set.reps;
 
 /** Epley's estimate of a one-rep max, to the nearest 0.5 of the load's unit. */
 function oneRepMax(load: number, reps: number): number {
   return Math.round(load * (1 + reps / 30) * 2) / 2;
+}
+
+/**
+ * Every weighted set of one lift in these sessions: the same exercise by ID, or by name from another
+ * plan, in either unit. `load` is read in the asking exercise's unit, unrounded; `set` and `unit` are
+ * as logged. Every "heaviest" claim compares with these, so no two screens can disagree.
+ */
+export function liftSets(
+  sessions: WorkoutSession[],
+  exercise: Pick<SessionExercise, 'exerciseId' | 'name' | 'unit'>,
+) {
+  return sessions.flatMap((s) =>
+    s.exercises
+      .filter(
+        (e) =>
+          e.kind !== 'time' &&
+          (e.exerciseId === exercise.exerciseId || sameName(e.name, exercise.name)),
+      )
+      .flatMap((e) =>
+        e.sets.filter(weighted).map((set) => ({
+          set,
+          unit: e.unit,
+          load: exactWeight(set.load, e.unit, exercise.unit),
+          reps: set.reps,
+        })),
+      ),
+  );
 }
 
 type Best = { load: number; oneRepMax: number };
@@ -333,24 +360,18 @@ type Best = { load: number; oneRepMax: number };
  * in this session's unit; null when there is nothing to beat. An unfinished session never counts.
  */
 function bestBefore(state: State, session: WorkoutSession, exercise: SessionExercise): Best | null {
-  const found: Best[] = [];
-  for (const s of state.workoutSessions) {
-    if (s.status !== 'completed' || s.id === session.id || s.date > session.date) continue;
-    if (s.date === session.date && session.finishedAt && s.finishedAt! >= session.finishedAt)
-      continue;
-    for (const e of s.exercises) {
-      if (e.kind === 'time') continue;
-      if (e.exerciseId !== exercise.exerciseId && !sameName(e.name, exercise.name)) continue;
-      for (const set of e.sets.filter(weighted)) {
-        const load = exactWeight(set.load, e.unit, exercise.unit);
-        found.push({ load, oneRepMax: oneRepMax(load, set.reps) });
-      }
-    }
-  }
+  const earlier = state.workoutSessions.filter(
+    (s) =>
+      s.status === 'completed' &&
+      s.id !== session.id &&
+      s.date <= session.date &&
+      !(s.date === session.date && session.finishedAt && s.finishedAt! >= session.finishedAt),
+  );
+  const found = liftSets(earlier, exercise);
   return found.length
     ? {
         load: Math.max(...found.map((b) => b.load)),
-        oneRepMax: Math.max(...found.map((b) => b.oneRepMax)),
+        oneRepMax: Math.max(...found.map((b) => oneRepMax(b.load, b.reps))),
       }
     : null;
 }

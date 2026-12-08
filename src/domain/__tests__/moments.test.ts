@@ -135,6 +135,54 @@ describe('moments come only from records', () => {
     );
   });
 
+  /** One finished bench session holding a single set. */
+  const bench = (date: string, load: number, unit: 'lb' | 'kg' = 'lb', exerciseId = 'bench') => ({
+    id: `session:${date}:${exerciseId}`,
+    templateId: 'template-bench',
+    routineId: 'bench',
+    occurrenceId: `${date}:${exerciseId}`,
+    scheduledDate: date,
+    date,
+    startedAt: `${date}T12:00:00.000Z`,
+    finishedAt: `${date}T13:00:00.000Z`,
+    status: 'completed' as const,
+    note: '',
+    exercises: [
+      {
+        exerciseId,
+        name: 'Bench press',
+        unit,
+        plan: { sets: 1, repsMin: 5, repsMax: null, load: null },
+        sets: [{ load, reps: 5, done: true }],
+      },
+    ],
+  });
+  const lifted = (...workoutSessions: ReturnType<typeof bench>[]): State => ({
+    ...demo,
+    workoutSessions,
+  });
+
+  it('a lift best beats earlier lifts in either unit and from any plan', () => {
+    // 100 kg is 220.46 lb, so 210 lb is not the heaviest yet.
+    const history = [bench('2026-10-26', 200), bench('2026-11-02', 100, 'kg', 'other-plan')];
+    expect(liftBests(lifted(...history, bench(TODAY, 210)), TODAY)).toEqual([]);
+    const [best] = liftBests(lifted(...history, bench(TODAY, 225)), TODAY);
+    // The bar is said as it was logged.
+    expect([best.title, best.detail]).toEqual([
+      'Bench press 225 lb',
+      'Heaviest yet, up from 100 kg',
+    ]);
+  });
+
+  it('one lift logged in two units in a day is one best, the heavier set', () => {
+    const state = lifted(
+      bench('2026-11-02', 100),
+      bench(TODAY, 60, 'kg'),
+      bench(TODAY, 110, 'lb', 'second-block'),
+    );
+    expect(liftBests(state, TODAY).map((m) => m.title)).toEqual(['Bench press 60 kg']);
+  });
+
   it('money from another currency is never compared', () => {
     const dates = demo.moneyReviews.map((r) => r.date).sort();
     const euros: State = {
