@@ -6,6 +6,7 @@ import { runOf } from './support/celebration-state';
 import { denseState } from './support/dense-state';
 import { probeLayout, scaleText, scrollMain, type LayoutIssue } from './support/layout-probe';
 import { seed, writeState } from './support/storage';
+import { WINS_CLOCK, winsState } from './support/workout-history';
 
 // Optional screenshot sweep across phone widths, with synthetic data. It runs only when
 // SCREENSHOT_DIR names a Git-ignored folder for the images and the probe's findings, for example
@@ -82,6 +83,26 @@ for (const width of widths) {
       await page.screenshot({ path: path.join(out, `celebration-${tier}.png`) });
     });
   }
+
+  test(`a workout with a record, and its summary, at ${width} pt`, async ({ page }) => {
+    if (only && !only.includes('workout')) return;
+    await page.setViewportSize({ width, height: heights[width] });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seed(page, winsState(), { clock: WINS_CLOCK, route: '/' });
+    const out = path.resolve(dir!, `${width}`);
+    mkdirSync(out, { recursive: true });
+    await expect(page.getByText('Bench press: try 185 × 8')).toBeVisible();
+    await page.screenshot({ path: path.join(out, 'workout-today-row.png') });
+    await page.getByRole('button', { name: 'Start Upper body', exact: true }).click();
+    await page.getByRole('button', { name: 'Log Bench press set 1', exact: true }).click();
+    await page.getByLabel('Bench press set 2 load in lb', { exact: true }).fill('190');
+    await page.getByRole('button', { name: 'Log Bench press set 2', exact: true }).click();
+    await expect(page.getByTestId('record-set')).toBeVisible();
+    await page.screenshot({ path: path.join(out, 'workout-sheet-pr.png') });
+    await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
+    await expect(page.getByTestId('workout-summary')).toBeVisible();
+    await page.screenshot({ path: path.join(out, 'workout-summary.png') });
+  });
 
   test(`the clean-page Monday at ${width} pt`, async ({ page }) => {
     if (only && !only.includes('today')) return;

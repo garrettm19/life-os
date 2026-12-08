@@ -17,6 +17,7 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- Workout wins: each exercise shows last time and a target, a set that is a lift record (heaviest, or best estimated one-rep max) turns gold with its own haptic as soon as it is saved, and Finish workout ends on a summary of the sets, records, total volume against last time and a line for next time. Today's workout row shows the first exercise's target. Nothing new is saved.
 - The celebration now fits what the day was. A Day Clear run reaching 3, 7, 14, 30, 66, 100, 200 or 365 days (then every 100 after) counts up in gold with its own burst and haptic; the first clear after a missed day says Back on track; and a lift best or the best week in four is listed in gold. Nothing about it is saved.
 - On a Monday or the 1st of a month after three or more days without a cleared day, with no run going, Today reads "New week, clean page" or "New month, clean page".
 - A History page for one routine, from the History button in its editor on Programs or by tapping its bar on Progress: its schedule, how many days it was done in the last 4 weeks, 12 weeks or year (the same count as the habit bar), and a month calendar of done and skipped days that opens any day on Today. It only reads; nothing is saved by opening it.

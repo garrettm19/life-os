@@ -28,6 +28,7 @@ import {
   setsText,
   startSession,
   templateFor,
+  workoutSummary,
 } from '../domain/workouts';
 import { useApp } from '../state/app-state';
 import { restDay, rotationProgram } from '../domain/rotation';
@@ -39,6 +40,7 @@ import { Toggle } from './list';
 import { newId } from './ids';
 import { CheckSquare } from './mission';
 import { palette, radius, type, fonts } from './theme';
+import { WorkoutSummaryCard } from './workout-summary';
 
 export type WorkoutTarget = { date: string; block: Block };
 
@@ -139,6 +141,8 @@ function WorkoutLogger({
   const finished = saved?.status === 'completed';
   const planned = block.status === 'planned';
   const [marks, setMarks] = useState<Record<string, RecordMark | undefined>>({});
+  /** Finished from this sheet just now: it ends on the summary. */
+  const [justFinished, setJustFinished] = useState(false);
 
   /**
    * Saves one edit now. It is applied to the latest saved session inside the save queue, so two
@@ -172,7 +176,7 @@ function WorkoutLogger({
     const found: { kind: RecordKind | null; session: string } = { kind: null, session: '' };
     const ok = await persist(editSet(i, j, patch), (next) => {
       const current = sessionFor(next, block.id)!;
-      found.kind = patch.done ? liveRecord(next, current.id, exercise.name, j) : null;
+      found.kind = patch.done ? liveRecord(next, current.id, exercise.exerciseId, j) : null;
       found.session = `${current.id}:${current.startedAt}`;
     });
     if (!ok || !patch.done) return;
@@ -206,8 +210,16 @@ function WorkoutLogger({
       const merged = { ...shown, id: current.id, startedAt: current.startedAt };
       return finishSession(saveSession(started, merged), target.date, block.id, merged, now);
     });
-    if (ok) close();
+    if (ok) setJustFinished(true);
   };
+
+  const summary = justFinished && saved ? workoutSummary(state, saved.id) : null;
+  if (summary)
+    return (
+      <Sheet title="Workout complete" page="summary" visible close={close}>
+        <WorkoutSummaryCard summary={summary} />
+      </Sheet>
+    );
 
   if (!template && !saved)
     return (

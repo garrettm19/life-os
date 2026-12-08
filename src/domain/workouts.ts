@@ -11,7 +11,7 @@ import {
   WorkoutTemplate,
 } from './model';
 import { setStatus } from './planner';
-import { validateWorkoutSessions, validateWorkoutTemplates } from './records';
+import { fromGrams, toGrams, validateWorkoutSessions, validateWorkoutTemplates } from './records';
 
 export function templateFor(state: State, routineId: string | null): WorkoutTemplate | undefined {
   return routineId ? state.workoutTemplates.find((t) => t.routineId === routineId) : undefined;
@@ -242,7 +242,7 @@ export function loggedBlockIds(state: State): Set<string> {
 export function previousPerformance(
   state: State,
   exercise: { exerciseId: string; name: string; unit: SessionExercise['unit'] },
-  before: WorkoutSession,
+  before: Pick<WorkoutSession, 'id' | 'date' | 'startedAt'>,
 ): { date: string; sets: LoggedSet[]; unit: SessionExercise['unit'] } | null {
   const name = exercise.name.trim().toLowerCase();
   const earlier = state.workoutSessions
@@ -362,10 +362,21 @@ export function setRecord(
   exerciseName: string,
   set: LoggedSet,
 ): SetRecord {
-  const none = { heaviest: false, oneRepMax: false };
   const session = state.workoutSessions.find((s) => s.id === sessionId);
   const exercise = session?.exercises.find((e) => sameName(e.name, exerciseName));
-  if (!session || !exercise || exercise.kind === 'time' || !weighted(set)) return none;
+  return session && exercise
+    ? recordFor(state, session, exercise, set)
+    : { heaviest: false, oneRepMax: false };
+}
+
+function recordFor(
+  state: State,
+  session: WorkoutSession,
+  exercise: SessionExercise,
+  set: LoggedSet,
+): SetRecord {
+  const none = { heaviest: false, oneRepMax: false };
+  if (exercise.kind === 'time' || !weighted(set)) return none;
   const best = bestBefore(state, session, exercise);
   if (!best) return none;
   return {
@@ -378,25 +389,32 @@ export type RecordKind = keyof SetRecord;
 
 /**
  * The record a set just logged in this session is, if any: it must beat the finished sessions
- * (`setRecord`) and every other set already done here, so repeating a record set is not a second
- * record. A set that is both is the heaviest.
+ * (`setRecord`) and every other set of that exercise already done here, so repeating a record set is
+ * not a second record. A set that is both is the heaviest. The exercise is found by its ID, since a
+ * plan may name one twice.
  */
 export function liveRecord(
   state: State,
   sessionId: string,
-  exerciseName: string,
+  exerciseId: string,
   index: number,
 ): RecordKind | null {
-  const exercise = state.workoutSessions
-    .find((s) => s.id === sessionId)
-    ?.exercises.find((e) => sameName(e.name, exerciseName));
+  const session = state.workoutSessions.find((s) => s.id === sessionId);
+  const exercise = session?.exercises.find((e) => e.exerciseId === exerciseId);
   const set = exercise?.sets[index];
-  if (!set) return null;
-  const record = setRecord(state, sessionId, exerciseName, set);
+  if (!session || !exercise || !set) return null;
+  const record = recordFor(state, session, exercise, set);
   if (!record.heaviest && !record.oneRepMax) return null;
-  // A record set is weighted, or `setRecord` would have refused it.
+  // A record set is weighted, or `recordFor` would have refused it.
   const { load, reps } = set as { load: number; reps: number };
-  const others = exercise.sets.filter((_, i) => i !== index).filter(weighted);
+  const others = session.exercises
+    .filter((e) => e.kind !== 'time' && sameName(e.name, exercise.name))
+    .flatMap((e) =>
+      e.sets
+        .filter((s) => s !== set)
+        .filter(weighted)
+        .map((s) => ({ load: convertWeight(s.load, e.unit, exercise.unit), reps: s.reps })),
+    );
   if (record.heaviest && others.every((o) => load > o.load)) return 'heaviest';
   const estimate = oneRepMax(load, reps);
   if (record.oneRepMax && others.every((o) => estimate > oneRepMax(o.load, o.reps)))
@@ -430,6 +448,128 @@ export function exerciseTarget(
   const last = targetText(before, timed);
   const next = targetText(setSuggestion(exercise, previous, index), timed);
   return last && next ? { last, next } : null;
+}
+
+/**
+ * The one line for a workout not yet done: its first exercise's target, "Bench press: try 185 × 8".
+ * Null with no plan or no earlier session of that exercise.
+ */
+export function topTarget(state: State, date: string, block: Block): string | null {
+  const session = sessionFor(state, block.id);
+  const planned = templateFor(state, block.routineId)?.exercises[0];
+  const exercise = session?.exercises[0] ?? (planned && snapshot(planned));
+  if (!exercise) return null;
+  const previous = previousPerformance(state, exercise, session ?? { id: '', date, startedAt: '' });
+  const goal = exerciseTarget(exercise, previous?.sets);
+  return goal && `${exercise.name}: try ${goal.next}`;
+}
+
+export type WorkoutSummary = {
+  title: string;
+  sets: number;
+  records: {
+    exercise: string;
+    kind: RecordKind;
+    load: number;
+    reps: number;
+    unit: SessionExercise['unit'];
+  }[];
+  /**
+   * Load × reps over every set, and the change in percent from the last finished session of the same
+   * workout; null when nothing was lifted.
+   */
+  volume: { total: number; unit: SessionExercise['unit']; change: number | null } | null;
+  /** The first exercise performed, and what its first set will suggest next time. */
+  next: string | null;
+};
+
+/** Everything lifted in a session, in grams × reps, so pounds and kilograms add up. */
+function volumeGrams(session: WorkoutSession): number {
+  return session.exercises.reduce(
+    (total, e) =>
+      total + e.sets.filter(weighted).reduce((n, s) => n + toGrams(s.load, e.unit) * s.reps, 0),
+    0,
+  );
+}
+
+/** What a finished workout amounted to. Derived from the records every time, never saved. */
+export function workoutSummary(state: State, sessionId: string): WorkoutSummary | null {
+  const session = state.workoutSessions.find((s) => s.id === sessionId);
+  if (!session || session.status !== 'completed') return null;
+  const title =
+    state.workoutTemplates.find((t) => t.id === session.templateId)?.title ??
+    routineOf(state, session.routineId)?.title ??
+    'workout';
+
+  const records: WorkoutSummary['records'] = [];
+  // Blocks under one name are one exercise here, so its record is named once.
+  const lifts = new Map<string, SessionExercise>();
+  for (const e of session.exercises) {
+    if (e.kind === 'time') continue;
+    const key = `${e.name.trim().toLowerCase()}:${e.unit}`;
+    lifts.set(key, { ...e, sets: [...(lifts.get(key)?.sets ?? []), ...e.sets] });
+  }
+  for (const exercise of lifts.values()) {
+    const sets = exercise.sets.filter(weighted);
+    if (!sets.length) continue;
+    const top = (score: (s: (typeof sets)[number]) => number) =>
+      sets.reduce((best, s) => (score(s) > score(best) ? s : best));
+    const add = (kind: RecordKind, set: (typeof sets)[number]) =>
+      records.push({
+        exercise: exercise.name,
+        kind,
+        load: set.load,
+        reps: set.reps,
+        unit: exercise.unit,
+      });
+    // Of the sets at the top load, the one with the most reps.
+    const heaviest = top((s) => s.load * 10_000 + s.reps);
+    const strongest = top((s) => oneRepMax(s.load, s.reps));
+    const loadRecord = recordFor(state, session, exercise, heaviest).heaviest;
+    if (loadRecord) add('heaviest', heaviest);
+    // One set is named once: as the heaviest when it is both.
+    if (
+      recordFor(state, session, exercise, strongest).oneRepMax &&
+      !(loadRecord && strongest === heaviest)
+    )
+      add('oneRepMax', strongest);
+  }
+
+  const lifted = volumeGrams(session);
+  const unit = session.exercises.find((e) => e.sets.some(weighted))?.unit;
+  const last = state.workoutSessions
+    .filter(
+      (s) =>
+        s.status === 'completed' &&
+        s.id !== session.id &&
+        s.templateId === session.templateId &&
+        (s.date < session.date || (s.date === session.date && s.finishedAt! < session.finishedAt!)),
+    )
+    .sort((a, b) => b.date.localeCompare(a.date) || b.finishedAt!.localeCompare(a.finishedAt!))[0];
+  const earlier = last ? volumeGrams(last) : 0;
+
+  const first = session.exercises.find((e) => e.sets.some((s) => s.done));
+  const goal =
+    first &&
+    exerciseTarget(
+      { ...first, sets: first.sets.map(() => ({ reps: null, load: null, done: false })) },
+      first.sets.filter((s) => s.done),
+    );
+
+  return {
+    title,
+    sets: doneSets(session),
+    records,
+    volume:
+      lifted > 0 && unit
+        ? {
+            total: Math.round(fromGrams(lifted, unit)),
+            unit,
+            change: earlier > 0 ? Math.round(((lifted - earlier) / earlier) * 100) : null,
+          }
+        : null,
+    next: goal ? `${first.name}: try ${goal.next}` : null,
+  };
 }
 
 /** Sessions completed in a date range (inclusive), by date. */

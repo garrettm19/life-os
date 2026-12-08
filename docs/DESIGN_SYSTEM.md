@@ -124,7 +124,7 @@ Charts are drawn with views (`line-chart.tsx`, `bar-chart.tsx`, `habit-bars.tsx`
 - Today opens settled: nothing animates on launch or on changing dates.
 - A check draws its tick only after its save succeeds, so unsaved work never shows as done.
 - The one celebration plays when a save on Today clears the day: the seal closes, the streak rolls up, today's progress moments are listed and about 30 pieces of confetti fall once. Its size follows the tier below.
-- A light haptic confirms a saved Done, and the success pattern marks Day Cleared. A milestone has its own: two heavy taps, then success. Haptics stay under Reduce Motion.
+- A light haptic confirms a saved Done, and the success pattern marks Day Cleared. A milestone has its own: two heavy taps, then success. A saved set that is a lift record has another: two medium taps, then a heavy one. Haptics stay under Reduce Motion.
 
 ## Celebration tiers
 
@@ -137,6 +137,12 @@ The tier is `celebrationTier` (`src/domain/moments.ts`), read from the records e
 | Milestone | The Day Clear run reaches a number in `MILESTONES` (3, 7, 14, 30, 66, 100, 200, 365), or a multiple of 100 after the last | The run counting up in gold in the seal's place, on a gold wash, with a gold and Fern burst and its own haptic. Day 66 adds one line: "About how long a new habit takes to run on its own." |
 
 On any tier, a lift best and a best week (this week's cleared days pass each of the four weeks before it) are listed with their symbol on `bestTint`. Reduce Motion shows the final state: no confetti, no count, no roll. The words never mention a broken run, a miss or a loss.
+
+## Workouts
+
+- **Target line.** Under each exercise's name, "Last 185 × 8 · Try 185 × 8" for the next open set, over the quieter line with that session's date and sets. With no earlier session, only "No earlier session".
+- **Record row** (`record-row.tsx`). A set that is a record turns `bestTint` with "PR · heaviest yet" or "PR · best estimated 1RM" in `bestText` under its fields. A stronger gold fades once; Reduce Motion shows the tinted row at once. It plays once and is not shown again when the sheet is reopened.
+- **Summary** (`workout-summary.tsx`). Finish workout ends the sheet on one card: the sets done as its figure, the records on `bestTint`, the total volume against the last time this workout was done, and one line for next time. A day the workout cleared is celebrated after the sheet closes.
 
 ## Accessibility
 

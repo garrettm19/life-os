@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { LoggedSet, State, WeightUnit, WorkoutSession } from '../model';
-import { exerciseTarget, liveRecord, setRecord } from '../workouts';
+import { exerciseTarget, liveRecord, setRecord, topTarget, workoutSummary } from '../workouts';
 import { trainingState } from '../../test-support/fixtures';
 
 const NONE = { heaviest: false, oneRepMax: false };
@@ -133,8 +133,7 @@ describe('liveRecord', () => {
       ],
     };
   }
-  const kind = (sets: LoggedSet[], index: number) =>
-    liveRecord(now(sets), NOW, 'Bench press', index);
+  const kind = (sets: LoggedSet[], index: number) => liveRecord(now(sets), NOW, 'upper-a', index);
 
   it('names the heaviest first, else the estimated one-rep max', () => {
     expect(kind([set(190, 8)], 0)).toBe('heaviest');
@@ -148,6 +147,32 @@ describe('liveRecord', () => {
     expect(kind([set(190, 8), set(190, 9)], 1)).toBe('oneRepMax');
     // A set not done yet is no bar to beat.
     expect(kind([set(200, 8, false), set(190, 8)], 1)).toBe('heaviest');
+  });
+});
+
+describe('an exercise planned twice in one workout', () => {
+  /** A heavy block and a back-off block under one name. */
+  function twice(status: WorkoutSession['status'], backOff: LoggedSet[]): State {
+    const current = session('2026-11-09', [set(195, 3)], { status });
+    current.exercises.push({ ...current.exercises[0], exerciseId: 'back-off', sets: backOff });
+    return {
+      ...trainingState(),
+      workoutSessions: [session('2026-11-02', [set(185, 8)]), current],
+    };
+  }
+
+  it('reads the set that was ticked, against both blocks', () => {
+    // 190 beats last week, but not the 195 already done in the first block.
+    const state = twice('active', [set(190, 3)]);
+    expect(liveRecord(state, NOW, 'back-off', 0)).toBeNull();
+    expect(liveRecord(state, NOW, 'upper-a', 0)).toBe('heaviest');
+  });
+
+  it('names the record once in the summary', () => {
+    const state = twice('completed', [set(190, 3)]);
+    expect(workoutSummary(state, NOW)!.records.map((r) => [r.kind, r.load])).toEqual([
+      ['heaviest', 195],
+    ]);
   });
 });
 
@@ -179,5 +204,62 @@ describe('exerciseTarget', () => {
     const plank = { ...exercise([{ ...open, seconds: null }]), kind: 'time' as const };
     const held = [{ reps: null, load: null, done: true, seconds: 45 }];
     expect(exerciseTarget(plank, held)).toEqual({ last: '45 s', next: '45 s' });
+  });
+});
+
+describe('workoutSummary', () => {
+  const finished = (sets: LoggedSet[], history: WorkoutSession[]): State => ({
+    ...trainingState(),
+    workoutSessions: [...history, session('2026-11-09', sets)],
+  });
+  const summary = (state: State) => workoutSummary(state, NOW)!;
+
+  it('counts the sets, names the records and compares the volume with last time', () => {
+    const state = finished(
+      [set(185, 8), set(190, 8), set(190, 6, false)],
+      [session('2026-11-02', [set(185, 8), set(185, 8)])],
+    );
+    expect(summary(state)).toEqual({
+      title: 'Upper body',
+      sets: 2,
+      records: [{ exercise: 'Bench press', kind: 'heaviest', load: 190, reps: 8, unit: 'lb' }],
+      // 3,000 against 2,960 lifted.
+      volume: { total: 3000, unit: 'lb', change: 1 },
+      next: 'Bench press: try 185 × 8',
+    });
+  });
+
+  it('lists both kinds when two different sets hold them', () => {
+    const state = finished([set(190, 2), set(175, 12)], [session('2026-11-02', [set(185, 5)])]);
+    expect(summary(state).records.map((r) => [r.kind, r.load, r.reps])).toEqual([
+      ['heaviest', 190, 2],
+      ['oneRepMax', 175, 12],
+    ]);
+  });
+
+  it('compares only with the same workout, across units, and says nothing without one', () => {
+    const other = { ...session('2026-11-04', [set(50, 8)]), templateId: 'template-lower' };
+    expect(summary(finished([set(185, 8)], [other])).volume!.change).toBeNull();
+    // 100 kg × 8 last time; 220.5 lb × 4 is half of it.
+    const inKilos = session('2026-11-02', [set(100, 8)], { unit: 'kg' });
+    expect(summary(finished([set(220.5, 4)], [inKilos])).volume!.change).toBe(-50);
+  });
+
+  it('has no volume for a bodyweight workout, and no summary for one still open', () => {
+    expect(summary(finished([set(0, 12)], [])).volume).toBeNull();
+    expect(workoutSummary(training([]), NOW)).toBeNull();
+  });
+});
+
+describe('topTarget', () => {
+  const block = {
+    id: '2026-11-09:routine:upper',
+    routineId: 'upper',
+  } as Parameters<typeof topTarget>[2];
+
+  it("is the first exercise's target, from its last session", () => {
+    const state = { ...trainingState(), workoutSessions: [session('2026-11-02', [set(185, 8)])] };
+    expect(topTarget(state, '2026-11-09', block)).toBe('Bench press: try 185 × 8');
+    expect(topTarget(trainingState(), '2026-11-09', block)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { probeLayout } from './support/layout-probe';
 import { SAVE_FAILED_TEXT, failSaves, saved, seed } from './support/storage';
-import { WINS_CLOCK, winsState } from './support/workout-history';
+import { WINS_CLOCK, WINS_TODAY, winsState } from './support/workout-history';
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => {
@@ -85,6 +85,48 @@ test('a lighter set with more reps is a best estimated 1RM, within a 320 point s
   const words = page.getByText('PR · best estimated 1RM', { exact: true });
   await words.scrollIntoViewIfNeeded();
   await expect(words).toBeInViewport();
+  expect(await probeSheet(page)).toEqual([]);
+});
+
+test("Today's row gives the top target, and finishing ends on the summary before Today", async ({
+  page,
+}) => {
+  await seed(page, winsState(), { clock: WINS_CLOCK, route: '/' });
+  await expect(page.getByText('Bench press: try 185 × 8', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start Upper body', exact: true }).click();
+  await bench(page, 1, '190', '8');
+  await bench(page, 2, '190', '8');
+  await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
+
+  const summary = page.getByTestId('workout-summary');
+  await expect(summary.getByText('2', { exact: true })).toBeVisible();
+  await expect(summary).toContainText('sets done · Upper body');
+  await expect(summary).toContainText('PR · heaviest yet');
+  await expect(summary).toContainText('Bench press · 190 lb × 8');
+  // 3,040 lb now; 4,440 + 3,600 = 8,040 lb last time.
+  await expect(summary).toContainText('3,040 lb total volume');
+  await expect(summary).toContainText('−62% vs last Upper body');
+  await expect(summary).toContainText('Next time, Bench press: try 190 × 8');
+  const state = await saved(page);
+  expect(state.days[WINS_TODAY].blocks.find((b) => b.routineId === 'upper')!.status).toBe('done');
+  expect(state.workoutSessions[1].status).toBe('completed');
+  // The workout cleared the day: the celebration waits for the summary to close.
+  await expect(page.getByTestId('celebration')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(summary).toHaveCount(0);
+  await expect(page.getByTestId('celebration')).toBeVisible();
+});
+
+test('the summary stays within a 320 point screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  // Reduce Motion: the sheet is measured at rest.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openWorkout(page);
+  await bench(page, 1, '190', '8');
+  await bench(page, 2, '175', '14');
+  await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
+  await expect(page.getByTestId('workout-summary')).toContainText('PR · best estimated 1RM');
+  await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
   expect(await probeSheet(page)).toEqual([]);
 });
 

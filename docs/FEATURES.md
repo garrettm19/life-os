@@ -42,6 +42,12 @@ Today, habits, workouts and Progress are always on. Study, trading, money, weigh
 
 A record and the Done it earns are saved together, so neither exists without the other. Deleting a record asks once first. Deleting a weight or money review that completed its objective offers to undo that Done in the same save, or to keep it Done; the confirm names the objective and its day and says when that day would no longer count as cleared, and for a past day it recommends keeping the Done (`undoEffect` in `src/domain/objectives.ts`).
 
+## Workout targets, records and summary
+
+- **Target.** Each exercise with an earlier session shows "Last … · Try …" for the next open set: what that set was last time, and what it suggests now (`setSuggestion`, what one tap logs). Today's row for the workout shows the first exercise's target ("Bench press: try 185 × 8") until a set is logged.
+- **Records** (`setRecord` in `src/domain/workouts.ts`). A set is a record when it beats every finished session before it, in load or in estimated one-rep max (Epley: load × (1 + reps / 30), to the nearest 0.5). A tie is not a record, bodyweight sets never count, an exercise's first session has nothing to beat, and loads in the other unit are converted first. In the sheet it must also beat the sets already done that day. It shows on the set once its save succeeds.
+- **Summary.** Finishing shows the sets done, the records, the total volume (load × reps) with the change from the last finished session of the same workout, and the first exercise's target for next time. Nothing about records or the summary is saved: all are read from the sessions.
+
 ## Scheduling
 
 - **Weekdays and repeats.** `onItsDays` in `src/domain/repeat.ts` is the one due-day rule: the date's weekday is one of the routine's weekdays, in one of its repeat weeks (weekly, or every 2 to 12 weeks). No default weekday is invented.
