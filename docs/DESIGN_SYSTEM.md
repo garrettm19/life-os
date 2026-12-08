@@ -16,7 +16,7 @@ One visual system: warm paper in light and warm charcoal in dark, following the 
 - **One meaning per color.** Ember (`accent`) means now: the next objective, today, the selected tab. Fern (`done`) means done. They never swap. Red marks errors, a broken rule and the edge of a confirm before a saved record is deleted, nothing else; a missed day or a skip is never red. A past day that was not cleared is never Ember either: its line is secondary text on the quiet fill, and Not cleared in the streak details is faint and regular, quieter than a green Cleared.
 - **Neutral primaries.** The primary button is filled in the text color, so green stays the reward and Ember stays "now".
 - **Each figure once**, with its chart beside it.
-- **Real targets.** Every control is at least 44 × 44 pt, except the days of the 28-day study and trading calendars: each is 44 pt tall and spans its whole column, which can be narrower than 44 pt (at least 32 pt) on the smallest phones.
+- **Real targets.** Every control is at least 44 × 44 pt, except the days of the 28-day study and trading calendars: each is 44 pt tall and spans its whole column, which can be narrower than 44 pt (at least 32 pt) on the smallest phones. Today's week rings do the same under 375 pt (see Rings).
 - **Motion follows state.** Nothing loops or animates for its own sake, and Reduce Motion shows final states directly.
 - **The everyday view stays short.** Useful detail that is not daily is folded one tap away.
 
@@ -87,6 +87,16 @@ Source strings stay in sentence case; uppercase is a style, so accessible names 
 - An on/off setting is always a switch row with a caption saying what the current state means, never a button.
 - Deleting a saved record (and removing a recorded study session or circuit) takes one small confirm (`ConfirmRemove`, `src/ui/confirm-remove.tsx`): the Delete button turns into a card with a `danger` edge, one line saying what happens, then the choice. The card comes fully into view with focus on its line, the sheet's Save is hidden while it is open, and Keep it puts focus back on Delete. One filled button marks the recommended choice: Keep it for a plain delete. When the record completed an objective, the line names the objective and its day, and says when that day would no longer count as cleared; "Delete and undo Done" is recommended, except on a past day it would un-clear, where "Delete, keep Done" is. The other choices, Keep it included, are tonal. Plan changes never use it.
 
+## Rings
+
+The day is a picture first and numbers second. `Ring` (`src/ui/ring.tsx`) is drawn with views, no drawing library: a track, an arc with round caps (two arcs past 180 degrees, sharing the Day Cleared seal's technique), and whatever the caller puts in the middle. It takes `progress` from 0 to 1, a size, a stroke width and theme tokens for track and fill (`fill` and `done` by default), and is read by the label the caller gives it; without one it is decoration.
+
+- **The day ring** leads Today: 180 pt on a 390 × 844 screen, scaling with it between 140 and 200 pt. Its progress is required Done of required due, from `dayProgress` only. The middle says "4 of 6" in SF Rounded over "to clear the day"; once cleared the ring is full Fern around the seal's tick. A day of only skips says so there, and a day with nothing required has no ring.
+- **The week** is seven rings about 30 pt across under their weekday letters: a cleared day a full Fern ring, a protected day its date ringed on the Fern tint, today its own progress on an Ember track (`accentEdge`, which keeps the Fern fill at 3:1), and every other day its date, faint. Each is a button that opens its day; today's, already open, opens the month in the streak details. Each target is 44 pt, except under 375 pt wide, where the card cannot hold seven such columns and they are at least 36 pt wide.
+- **Under the week**, the run and the best ("12 days in a row · Best 21"), or the next step when no run is going: a broken run is never shown. A tap opens the streak details.
+- The day ring and the run are one VoiceOver element: "4 of 6 done, 2 to clear the day. 12 days in a row, best 21."
+- A ring opens settled and fills on `spring` only when its progress grows after a save. When that save clears the day, the ring closes first and the celebration follows. Under Reduce Motion both show their final state at once.
+
 ## Charts
 
 Charts are drawn with views (`line-chart.tsx`, `bar-chart.tsx`, `habit-bars.tsx`, `chart-scale.ts`), not a chart library.
@@ -119,7 +129,7 @@ Charts are drawn with views (`line-chart.tsx`, `bar-chart.tsx`, `habit-bars.tsx`
 
 - Labels say what changes: "Mark Morning done", "Skip …", "Undo …".
 - React Native Web ignores `accessibilityState`, so switches, chips, segments and calendar days also expose `aria-checked` or `aria-selected`, and charts `aria-valuetext`.
-- Grouped content reads as one: the hero card reads its headline, streak and best as one heading.
+- Grouped content reads as one: the hero card reads the day's count, the run and the best as one heading.
 - Announcements follow saves: Day cleared, or a save or load failure, is spoken only after the save settles.
 - Decoration (confetti, the celebration's symbols) is hidden from VoiceOver.
 
@@ -130,6 +140,6 @@ The widgets use the same tokens, SF Pro for words and SF Pro Rounded for times, 
 ## Copy
 
 - Plain, short, sentence-case words that say what a control does or what happened.
-- Facts without blame: a missed day is a faint dot, and a celebration never mentions a day not cleared.
+- Facts without blame: a missed day is a faint dot (on Today's week, its faint date), and a celebration never mentions a day not cleared.
 - Counts are pluralized ("1 habit due", "2 habits due").
 - No XP, levels, badges, points, leaderboards or motivational feeds.

@@ -77,15 +77,18 @@ test("Today is one list in the order of the day, and tomorrow's preview is read-
   ).toHaveCount(0);
   await expect(page.getByTestId('study-card')).toHaveCount(0);
   await expect(page.getByTestId('row:Daily study')).toHaveCount(1);
-  // An untouched day says its count once (0/N), without a goal line repeating it.
-  await expect(page.getByText(/to clear the day|to go$/i)).toHaveCount(0);
+  // The day's count is said once, in the ring: no goal line beside it repeats it.
+  await expect(page.getByText(/^\d+ of \d+$/)).toHaveCount(1);
+  await expect(page.getByTestId('day-ring').getByText(/^0 of \d+$/)).toBeVisible();
+  await expect(page.getByText(/to clear the day|to go$/i)).toHaveCount(1);
   // The next thing to do has the Ember outline; ticking it passes that on, and the done row
   // stays where it was.
   await expect(outline(rows.nth(0))).toHaveCSS('border-top-color', rgb(palette.accent));
   await expect(outline(rows.nth(1))).toHaveCSS('border-top-color', rgb(palette.checkEdge));
   await page.getByRole('button', { name: 'Mark Job search done', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo Job search', exact: true })).toBeVisible();
-  await expect(page.getByText(/to clear the day|to go$/i)).toBeVisible();
+  await expect(page.getByTestId('day-ring').getByText(/^1 of \d+$/)).toBeVisible();
+  await expect(page.getByText(/to clear the day|to go$/i)).toHaveCount(1);
   await expect(outline(rows.nth(1))).toHaveCSS('border-top-color', rgb(palette.accent));
   expect(await ids()).toEqual(order);
   const preview = page.getByRole('button', { name: /^Tomorrow, Tue, Nov 10: \d+ due/ });
@@ -141,7 +144,7 @@ test('study can be skipped from its row; the skip is excused, never completion, 
   page,
 }) => {
   await open(page);
-  const board = page.getByRole('heading', { name: /^Today's objectives\. 0 of \d+ objectives/ });
+  const board = page.getByRole('heading', { name: /^0 of \d+ done, / });
   const before = Number(/0 of (\d+)/.exec((await board.getAttribute('aria-label'))!)![1]);
   const row = page.getByTestId('row:Daily study');
   // Skip sits in the row's details: the trailing action is the Timer.
@@ -151,7 +154,7 @@ test('study can be skipped from its row; the skip is excused, never completion, 
   expect(state.days[MON].blocks.find((b) => b.routineId === 'study')!.status).toBe('skipped');
   // The skip leaves the day's count, so the rest alone clears the day; no line asks to undo it.
   const fewer = page.getByRole('heading', {
-    name: new RegExp(`^Today's objectives\\. 0 of ${before - 1} objectives`),
+    name: new RegExp(`^0 of ${before - 1} done, `),
   });
   await expect(fewer).toBeVisible();
   await expect(page.getByText(/undo the skip/i)).toHaveCount(0);
@@ -163,9 +166,7 @@ test('study can be skipped from its row; the skip is excused, never completion, 
     row.getByRole('button', { name: 'Use the timer for Daily study', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', {
-      name: new RegExp(`^Today's objectives\\. 0 of ${before} objectives`),
-    }),
+    page.getByRole('heading', { name: new RegExp(`^0 of ${before} done, `) }),
   ).toBeVisible();
 });
 
@@ -313,6 +314,41 @@ test('the hero card opens the streak details; other days are in More for today',
   await expect(page.getByRole('heading', { name: 'Today, Monday, November 9' })).toBeVisible();
 });
 
+test('the day ring scales with the screen, and each of the week rings opens its day', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const ring = page.getByTestId('day-ring');
+  expect((await ring.boundingBox())!.width).toBe(180);
+  const days = page.locator('[data-testid^="week-day:"]');
+  await expect(days).toHaveCount(7);
+  for (const width of [375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const day of await days.all()) {
+      const box = (await day.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  // A day never opened is its date, faint; today, open, has its ring.
+  await expect(page.getByTestId('week-day:2026-11-08')).toContainText('8');
+  await expect(page.getByTestId(`week-day:${MON}`)).not.toContainText('9');
+  // Today's ring opens the month; an earlier one opens that day, which saves nothing.
+  await page
+    .getByRole('button', { name: 'Mon, Nov 9, today, in progress. Open the month.', exact: true })
+    .click();
+  await expect(page.getByTestId('month-calendar')).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByTestId('month-calendar')).toHaveCount(0);
+  await page.getByTestId('week-day:2026-11-08').click();
+  await expect(page.getByRole('heading', { name: 'Sunday, November 8' })).toBeVisible();
+  expect((await saved(page)).days['2026-11-08']).toBeUndefined();
+  await page.getByRole('button', { name: 'Back to today', exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect.poll(async () => (await ring.boundingBox())!.width).toBe(140);
+});
+
 test('More for today keeps the log apart from planning and lists only what it holds', async ({
   page,
 }) => {
@@ -361,17 +397,20 @@ test('the chevron keeps its own column beside a long title at large text, and on
   expect(chevron.width).toBeGreaterThanOrEqual(44);
 });
 
-test("a long day's compact board keeps a continuous 6 pt bar; the pinned bar is thinner", async ({
+test("a long day's count fits inside the day ring, with no bar under it; the pinned bar is thin", async ({
   page,
 }) => {
-  // Over 24 objectives, the board draws one continuous bar instead of segments.
   await open(page, withEssentials(30));
-  await expect(page.getByText(/^\/3\d$/)).toBeVisible();
-  const board = page
-    .getByRole('heading', { name: /^Today's objectives/ })
-    .getByTestId('charge-bar');
-  expect((await board.boundingBox())!.height).toBe(6);
-  await scrollMain(page, 400);
+  const ring = page.getByTestId('day-ring');
+  const count = ring.getByText(/^0 of 3\d$/);
+  await expect(count).toBeVisible();
+  const outer = (await ring.boundingBox())!;
+  const inner = (await count.boundingBox())!;
+  // Inside the stroke on both sides.
+  expect(inner.x).toBeGreaterThan(outer.x + outer.width * 0.1);
+  expect(inner.x + inner.width).toBeLessThan(outer.x + outer.width * 0.9);
+  await expect(page.getByTestId('today-hero').getByTestId('charge-bar')).toHaveCount(0);
+  await scrollMain(page, 700);
   const pinned = page.getByTestId('pinned-progress').getByTestId('charge-bar');
   await expect(pinned).toBeVisible();
   expect((await pinned.boundingBox())!.height).toBeLessThanOrEqual(4);

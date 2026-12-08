@@ -72,9 +72,7 @@ function rotationState(): State {
 }
 
 const board = (page: Page, done: number, total: number) =>
-  page.getByRole('heading', {
-    name: new RegExp(`^Today's objectives\\. ${done} of ${total} objectives complete`),
-  });
+  page.getByRole('heading', { name: new RegExp(`^${done} of ${total} done, `) });
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => {
@@ -148,13 +146,15 @@ test('Skip on a plain habit excuses it: the count drops and the rest done clears
   );
   await page.getByRole('button', { name: 'Mark Home neck routine done', exact: true }).click();
   await expect(board(page, 1, 2)).toBeVisible();
-  await expect(page.getByText('One more to clear the day', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^1 of 2 done, 1 to clear the day\./ }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Start Upper body', exact: true }).click();
   await page.getByRole('button', { name: 'Mark Upper body done without logging sets' }).click();
   await expect(page.getByTestId('celebration')).toBeVisible();
   await page.getByRole('button', { name: 'Close the celebration', exact: true }).click();
   await expect(page.getByText('Day cleared', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('2 of 2 objectives complete')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^2 of 2 done, day cleared\./ })).toBeVisible();
 });
 
 test('Week leaves skipped habits out of its day cards, and a later day of only skips reads All skipped', async ({

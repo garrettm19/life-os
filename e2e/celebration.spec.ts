@@ -42,6 +42,10 @@ async function open(page: Page, state: State, reducedMotion: 'reduce' | 'no-pref
   await seed(page, state, { clock: NINE, route: '/' });
 }
 
+/** The day ring with one required objective left. */
+const oneToGo = (page: Page) =>
+  page.getByRole('heading', { name: /^\d+ of \d+ done, 1 to clear the day\./ });
+
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => {
     throw error;
@@ -57,7 +61,7 @@ test('clearing the day on screen celebrates once, with the streak, the week and 
   await expect(
     page.getByTestId('today-hero').getByRole('button', { name: /^Last 7 days: \d cleared\./ }),
   ).toBeVisible();
-  await expect(page.getByText('One more to clear the day')).toBeVisible();
+  await expect(oneToGo(page)).toBeVisible();
   await page.screenshot({ path: 'test-results/celebration-before.png' });
   await page.getByRole('button', { name: /^Mark Morning done/ }).click();
   const party = page.getByTestId('celebration');
@@ -111,8 +115,31 @@ test('Undo takes the clear back, and nothing celebrates a day that is not cleare
   await page
     .getByRole('button', { name: /^Undo Morning(?! weigh)|^Mark Morning not done/ })
     .click();
-  await expect(page.getByText('One more to clear the day')).toBeVisible();
+  await expect(oneToGo(page)).toBeVisible();
   await expect(page.getByTestId('celebration')).toHaveCount(0);
+});
+
+test('the day ring closes first, then the celebration plays', async ({ page }) => {
+  await open(page, almostCleared(), 'no-preference');
+  await expect(oneToGo(page)).toBeVisible();
+  // Records when the ring first reads the day cleared, and when the celebration appears.
+  await page.evaluate(() => {
+    const seen: { ring?: number; party?: number } = {};
+    (window as Window & { seen?: typeof seen }).seen = seen;
+    new MutationObserver(() => {
+      const ring = document.querySelector('[data-testid="day-ring"]');
+      if (ring?.getAttribute('aria-label')?.includes('day cleared'))
+        seen.ring ??= performance.now();
+      if (document.querySelector('[data-testid="celebration"]')) seen.party ??= performance.now();
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  await page.getByRole('button', { name: /^Mark Morning done/ }).click();
+  await expect(page.getByTestId('celebration')).toBeVisible();
+  const seen = await page.evaluate(
+    () => (window as Window & { seen?: { ring?: number; party?: number } }).seen!,
+  );
+  // The spring takes about half a second; a timer may fire a few milliseconds early.
+  expect(seen.party! - seen.ring!).toBeGreaterThanOrEqual(500);
 });
 
 test('a day cleared on another page is not celebrated there, or when Today comes back', async ({

@@ -109,11 +109,10 @@ export function ObjectiveBoard({
 }
 
 /**
- * How far the day is: a protected day's note, the count with its goal line over the segments, and
- * what still has to be placed before the day can clear. Shared by the board on another day and
- * Today's hero card.
+ * How far another day is: a protected day's note, the count with its goal line over the segments,
+ * and what still has to be placed before the day can clear. Today draws its own ring.
  */
-export function DayProgressBody({
+function DayProgressBody({
   progress,
   protection,
   isToday,
@@ -129,20 +128,7 @@ export function DayProgressBody({
   const line = callout(progress, !notPast);
   return (
     <View style={{ gap: 10 }}>
-      {progress.protected && protection && (
-        <View style={{ gap: 4 }}>
-          <Text
-            accessibilityRole="header"
-            accessibilityLabel={`Protected day. ${protectionLabel(protection)}. The streak is held. Protection marks nothing done.`}
-            style={{ ...type.callout, color: palette.label }}>
-            Protected · {protectionLabel(protection)}
-          </Text>
-          <Text style={type.caption}>
-            The streak is held. Protection marks nothing done. This is an explicit excuse, not a
-            missing record.
-          </Text>
-        </View>
-      )}
+      {progress.protected && protection && <ProtectedNote protection={protection} />}
       {progress.total > 0 && (
         <View
           accessible
@@ -168,16 +154,39 @@ export function DayProgressBody({
           <GoalChip text={line.text} tone={line.tone} />
         </View>
       )}
-      {progress.missingTimed > 0 && (
-        // Not an error: something due is simply not on the list yet, and one tap places it.
-        <Text style={type.caption}>
-          {progress.missingTimedTitles.join(', ')}
-          {progress.missingTimed === 1 ? ' is' : ' are'} due and not on the list yet. Generate day
-          in {isToday ? 'More for today' : 'More for this day'} places{' '}
-          {progress.missingTimed === 1 ? 'it' : 'them'}.
-        </Text>
-      )}
+      <MissingNote progress={progress} isToday={isToday} />
     </View>
+  );
+}
+
+/** A protected day says why, and that protection marks nothing done. */
+export function ProtectedNote({ protection }: { protection: DayProtection }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Text
+        accessibilityRole="header"
+        accessibilityLabel={`Protected day. ${protectionLabel(protection)}. The streak is held. Protection marks nothing done.`}
+        style={{ ...type.callout, color: palette.label }}>
+        Protected · {protectionLabel(protection)}
+      </Text>
+      <Text style={type.caption}>
+        The streak is held. Protection marks nothing done. This is an explicit excuse, not a missing
+        record.
+      </Text>
+    </View>
+  );
+}
+
+/** Not an error: something due is simply not on the list yet, and one tap places it. */
+export function MissingNote({ progress, isToday }: { progress: DayProgress; isToday: boolean }) {
+  if (progress.missingTimed === 0) return null;
+  return (
+    <Text style={type.caption}>
+      {progress.missingTimedTitles.join(', ')}
+      {progress.missingTimed === 1 ? ' is' : ' are'} due and not on the list yet. Generate day in{' '}
+      {isToday ? 'More for today' : 'More for this day'} places{' '}
+      {progress.missingTimed === 1 ? 'it' : 'them'}.
+    </Text>
   );
 }
 

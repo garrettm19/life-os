@@ -77,9 +77,14 @@ test('the This week link and Hide Finish yesterday keep separate 44-point target
 test('an open yesterday can be finished from Today, and the run comes back', async ({ page }) => {
   await seed(page, state(), { clock, route: '/' });
   const hero = page.getByTestId('today-hero');
-  await expect(hero.getByText('A fresh start today', { exact: true })).toBeVisible();
+  // No run is going: the best run alone, never the broken one.
+  await expect(hero.getByRole('heading')).toHaveAttribute(
+    'aria-label',
+    /^0 of 2 done, 2 to clear the day\. 2 cleared in the last 7 days\. Best 2\.$/,
+  );
+  await expect(hero.getByText('Best 2', { exact: true })).toBeVisible();
   const line = page.getByTestId('finish-yesterday');
-  // In the hero card, where the note would be: it adds no row above the list.
+  // In the hero card: it adds no row above the list.
   await expect(hero.getByTestId('finish-yesterday')).toBeVisible();
   await expect(line).toContainText('Yesterday · 1 still open · Finish ›');
   expect(await probeLayout(page)).toEqual([]);
@@ -91,7 +96,7 @@ test('an open yesterday can be finished from Today, and the run comes back', asy
   await expect(page.getByTestId('finish-yesterday')).toHaveCount(0);
   // Sunday, Monday and Tuesday cleared: the run is back, held into today.
   await expect(hero).toContainText('3');
-  await expect(hero.getByText('Yesterday was cleared', { exact: true })).toBeVisible();
+  await expect(hero.getByText('3 days in a row · Your best', { exact: true })).toBeVisible();
 });
 
 test('the line can be hidden, and never shows for an older day or the demo', async ({ page }) => {

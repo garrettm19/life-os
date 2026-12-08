@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { ColorValue, View } from 'react-native';
 import Animated, {
   FadeIn,
   useAnimatedStyle,
@@ -8,13 +8,16 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { drive, motion } from './motion';
+import { ArcCap, ArcSector } from './ring';
 import { glow, palette } from './theme';
 
-// The Day Cleared seal: a Fern disc with a tick inside a ring of six arcs. Drawn with Views only (no
-// SVG): each arc is a ring clipped to a sector by two half-plane masks, with round caps.
+// The Day Cleared seal: a Fern disc with a tick inside a ring of six arcs, drawn with the ring's
+// Views-only arcs.
 
 const SEGMENTS = 6;
 const GAP = 12;
+
+const turned = (deg: number) => ({ transform: [{ rotate: `${deg}deg` }] });
 
 /** One arc of the ring, from `start` degrees clockwise from the top, `sweep` degrees long. */
 function Arc({
@@ -28,72 +31,37 @@ function Arc({
   start: number;
   sweep: number;
 }) {
-  const half = size / 2;
-  const r = half - width / 2;
-  const cap = (deg: number) => {
-    const a = (deg * Math.PI) / 180;
-    return {
-      position: 'absolute' as const,
-      left: half + r * Math.sin(a) - width / 2,
-      top: half - r * Math.cos(a) - width / 2,
-      width,
-      height: width,
-      borderRadius: width / 2,
-      backgroundColor: palette.done,
-    };
-  };
+  return (
+    <View style={{ position: 'absolute', width: size, height: size }}>
+      <ArcSector
+        size={size}
+        width={width}
+        start={start}
+        color={palette.done}
+        turn={turned(sweep)}
+      />
+      <ArcCap size={size} width={width} color={palette.done} turn={turned(start)} />
+      <ArcCap size={size} width={width} color={palette.done} turn={turned(start + sweep)} />
+    </View>
+  );
+}
+
+/** The seal's tick, drawn with two strokes, sized to a disc `size` across. */
+export function SealTick({ size, color }: { size: number; color: ColorValue }) {
   return (
     <View
+      testID="seal-tick"
       style={{
-        position: 'absolute',
-        width: size,
-        height: size,
-        transform: [{ rotate: `${start}deg` }],
-      }}>
-      {/* The right half of the circle… */}
-      <View
-        style={{
-          position: 'absolute',
-          left: half,
-          top: 0,
-          width: half,
-          height: size,
-          overflow: 'hidden',
-        }}>
-        {/* …meets the left half turned by the sweep: their overlap is the arc. */}
-        <View
-          style={{
-            position: 'absolute',
-            left: -half,
-            top: 0,
-            width: size,
-            height: size,
-            transform: [{ rotate: `${sweep}deg` }],
-          }}>
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              width: half,
-              height: size,
-              overflow: 'hidden',
-            }}>
-            <View
-              style={{
-                width: size,
-                height: size,
-                borderRadius: half,
-                borderWidth: width,
-                borderColor: palette.done,
-              }}
-            />
-          </View>
-        </View>
-      </View>
-      <View style={cap(0)} />
-      <View style={cap(sweep)} />
-    </View>
+        width: size * 0.24,
+        height: size * 0.46,
+        marginTop: -size * 0.1,
+        borderRightWidth: size * 0.09,
+        borderBottomWidth: size * 0.09,
+        borderColor: color,
+        borderBottomRightRadius: size * 0.03,
+        transform: [{ rotate: '45deg' }],
+      }}
+    />
   );
 }
 
@@ -138,19 +106,7 @@ export function Seal({ size = 148, play }: { size?: number; play: boolean }) {
           glow(palette.doneEdge, 36),
           discStyle,
         ]}>
-        {/* The tick, drawn with two strokes. */}
-        <View
-          style={{
-            width: disc * 0.24,
-            height: disc * 0.46,
-            marginTop: -disc * 0.1,
-            borderRightWidth: disc * 0.09,
-            borderBottomWidth: disc * 0.09,
-            borderColor: palette.onDone,
-            borderBottomRightRadius: disc * 0.03,
-            transform: [{ rotate: '45deg' }],
-          }}
-        />
+        <SealTick size={disc} color={palette.onDone} />
       </Animated.View>
     </View>
   );

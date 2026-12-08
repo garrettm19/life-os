@@ -103,7 +103,11 @@ export function probeLayout(page: Page): Promise<LayoutIssue[]> {
       // tall, but seven columns cannot each be 44 pt wide on the narrowest phones. A day's height
       // is checked; its width only for a usable minimum.
       const day = /^(study|trading|month|routine)-day:/.test(el.getAttribute('data-testid') ?? '');
-      if (day ? r.height < 43.5 || r.width < 32 : r.height < 43.5 || r.width < 43.5)
+      // Today's seven week rings are the same kind of row: under 375 pt its card cannot hold seven
+      // 44 pt columns.
+      const narrowWeek = vw < 375 && /^week-day:/.test(el.getAttribute('data-testid') ?? '');
+      const minWidth = day ? 32 : narrowWeek ? 36 : 43.5;
+      if (r.height < 43.5 || r.width < minWidth)
         issues.push({
           kind: 'target',
           text: label(el),

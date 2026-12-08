@@ -262,9 +262,10 @@ test('a wrapped step hangs from its number, aligned with the first line', async 
 });
 
 for (const [width, height, least] of [
-  // The hero card takes about one row's height that the bare count line
-  // left to the list (7 and 4 rows before).
-  [390, 844, 6],
+  // The day ring is the picture the screen leads with (about 180 pt at 390 pt wide), and it takes
+  // two rows' height that the count and bar left to the list (6 rows before). A short screen gets
+  // a smaller ring and keeps its 3.
+  [390, 844, 4],
   [375, 667, 3],
 ])
   test(`a full day shows at least ${least} rows on the first screen at ${width} × ${height}`, async ({

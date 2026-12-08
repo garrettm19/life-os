@@ -328,7 +328,7 @@ export function Celebration({
                   {!newBest && <Text style={fonts.figure}>{best}</Text>}
                 </Text>
               </View>
-              <WeekStrip days={week} size={32} />
+              <WeekStrip days={week} />
             </Animated.View>
 
             {rows.length > 0 && (
