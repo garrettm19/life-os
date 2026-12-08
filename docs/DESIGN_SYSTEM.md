@@ -20,6 +20,20 @@ One visual system: warm paper in light and warm charcoal in dark, following the 
 - **Motion follows state.** Nothing loops or animates for its own sake, and Reduce Motion shows final states directly.
 - **The everyday view stays short.** Useful detail that is not daily is folded one tap away.
 
+## Complexity budget
+
+Life OS wins by staying calm and simple, and each added feature makes a screen a little busier. Three limits make that cost visible, and `e2e/complexity-budget.spec.ts` fails when one is passed, checked on the dense synthetic state:
+
+| Limit                                  | Budget    |
+| -------------------------------------- | --------- |
+| Top-level sections on Today            | At most 7 |
+| Tabs in the tab bar                    | Exactly 3 |
+| Switches in Settings, folds all opened | At most 1 |
+
+**A task that hits a limit folds or removes something. It does not raise the number.**
+
+A section is any block drawn directly in Today's main column: the hero card, the list card, a labelled section such as Needs a time, a single line. Each one is wrapped in `TodaySection` (`src/ui/today-section.tsx`), and the spec also fails on a block that is not.
+
 ## Tokens
 
 Every color token has a light and a dark value (`tokens.light`, `tokens.dark`). Screens never branch on the appearance: `palette` holds one adaptive color per token.
