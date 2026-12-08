@@ -98,6 +98,10 @@ describe.each(['light', 'dark'] as const)('%s appearance contrast', (appearance)
     ).toEqual([]);
   });
 
+  it("keeps a ring's Fern fill at 3:1 on its track: the day's, and today's Ember one", () => {
+    expect(failures(t, cross(['done'], ['fill', 'accentEdge']), 3)).toEqual([]);
+  });
+
   it('keeps Ember and Fern themselves at 4.5:1 on the page, cards and their tint, as marks or text', () => {
     expect(
       failures(
