@@ -77,14 +77,24 @@ describe('setRecord', () => {
   });
 
   it('compares pounds and kilograms after conversion', () => {
-    // 100 kg reads as 220.5 lb.
+    // 100 kg is 220.462 lb.
     const inPounds = training([session('2026-11-02', [set(100, 5)], { unit: 'kg' })]);
-    expect(record(inPounds, set(220.5, 5))).toEqual(NONE);
+    expect(record(inPounds, set(220.46, 5))).toEqual(NONE);
     expect(record(inPounds, set(221, 5))).toEqual({ heaviest: true, oneRepMax: true });
     // 225 lb reads as 102.1 kg, so 110 kg beats it and 100 kg does not.
     const inKilos = training([session('2026-11-02', [set(225, 5)])], 'kg');
     expect(record(inKilos, set(100, 5))).toEqual(NONE);
     expect(record(inKilos, set(110, 5)).heaviest).toBe(true);
+  });
+
+  it('compares the loads themselves, not the figures rounded for display', () => {
+    // 50 kg is 110.231 lb, which shows as 110.2.
+    const state = training([session('2026-11-02', [set(50, 5)], { unit: 'kg' })]);
+    expect(record(state, set(110.21, 5)).heaviest).toBe(false);
+    expect(record(state, set(110.24, 5)).heaviest).toBe(true);
+    // 100 lb is 45.359 kg, which shows as 45.4.
+    const inKilos = training([session('2026-11-02', [set(100, 5)])], 'kg');
+    expect(record(inKilos, set(45.38, 5)).heaviest).toBe(true);
   });
 
   it('never counts a bodyweight set, as the record or as the bar', () => {

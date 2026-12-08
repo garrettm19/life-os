@@ -1,5 +1,4 @@
 import { withDay } from './data';
-import { convertWeight } from './measurements';
 import {
   Block,
   LoggedSet,
@@ -11,7 +10,13 @@ import {
   WorkoutTemplate,
 } from './model';
 import { setStatus } from './planner';
-import { fromGrams, toGrams, validateWorkoutSessions, validateWorkoutTemplates } from './records';
+import {
+  exactWeight,
+  fromGrams,
+  toGrams,
+  validateWorkoutSessions,
+  validateWorkoutTemplates,
+} from './records';
 
 export function templateFor(state: State, routineId: string | null): WorkoutTemplate | undefined {
   return routineId ? state.workoutTemplates.find((t) => t.routineId === routineId) : undefined;
@@ -337,7 +342,7 @@ function bestBefore(state: State, session: WorkoutSession, exercise: SessionExer
       if (e.kind === 'time') continue;
       if (e.exerciseId !== exercise.exerciseId && !sameName(e.name, exercise.name)) continue;
       for (const set of e.sets.filter(weighted)) {
-        const load = convertWeight(set.load, e.unit, exercise.unit);
+        const load = exactWeight(set.load, e.unit, exercise.unit);
         found.push({ load, oneRepMax: oneRepMax(load, set.reps) });
       }
     }
@@ -413,7 +418,7 @@ export function liveRecord(
       e.sets
         .filter((s) => s !== set)
         .filter(weighted)
-        .map((s) => ({ load: convertWeight(s.load, e.unit, exercise.unit), reps: s.reps })),
+        .map((s) => ({ load: exactWeight(s.load, e.unit, exercise.unit), reps: s.reps })),
     );
   if (record.heaviest && others.every((o) => load > o.load)) return 'heaviest';
   const estimate = oneRepMax(load, reps);
