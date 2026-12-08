@@ -49,7 +49,7 @@ const NO_LINKS: InstructionLinks = [];
 /**
  * The study objective as a row at its place in the list, with the weight of any other row. The
  * check completes it with one tap (or opens a timer session in progress); the trailing Timer opens
- * the optional stage timer; the chevron holds the resource, Skip, the reminder and the plan's cue.
+ * the optional stage timer; the chevron holds the resource, the reminder, the plan's cue and Skip.
  */
 export function StudyRow({
   block,
@@ -114,15 +114,6 @@ export function StudyRow({
             else onEditPlan();
           }}
         />
-        {/* Skip is never completion; once a timer session runs, it ends through the session. */}
-        {block.status === 'planned' && !run && (
-          <TextLink
-            dim
-            title="Skip today"
-            label={`Skip ${title}`}
-            onPress={() => void actions.skip(block)}
-          />
-        )}
         <TextLink
           dim
           title={reminder ? `Reminder ${displayTime(plan.at!)}` : 'Set a reminder'}
@@ -151,6 +142,8 @@ export function StudyRow({
       links={NO_LINKS}
       canMove={canMove}
       actions={actions}
+      // Skip is never completion; once a timer session runs, it ends through the session.
+      canSkip={!run}
       trailing={
         <TrailingAction
           title="Timer"

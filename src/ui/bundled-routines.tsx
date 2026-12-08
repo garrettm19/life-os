@@ -5,6 +5,13 @@ import { withDay } from '../domain/data';
 import { useSave } from '../state/app-state';
 import { StepRow } from './objective-row';
 
+/** Skips one bundled step, from its parent's panel or a VoiceOver action on the step. */
+export function useSkipStep(block: Block, date: string): (stepId: string) => void {
+  const { change } = useSave();
+  return (stepId) =>
+    void change((s) => withDay(s, setBundledStatus(s.days[date], block.id, stepId, 'skipped')));
+}
+
 export function BundledRoutines({
   block,
   date,
@@ -16,6 +23,7 @@ export function BundledRoutines({
   nextStepId?: string;
 }) {
   const { change } = useSave();
+  const skipStep = useSkipStep(block, date);
   if (!block.bundledSteps?.length) return null;
   return (
     <View style={{ paddingBottom: 4 }}>
@@ -38,11 +46,7 @@ export function BundledRoutines({
               ),
             )
           }
-          onSkip={() =>
-            void change((s) =>
-              withDay(s, setBundledStatus(s.days[date], block.id, step.id, 'skipped')),
-            )
-          }
+          onSkip={() => skipStep(step.id)}
         />
       ))}
     </View>

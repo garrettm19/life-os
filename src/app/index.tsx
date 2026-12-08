@@ -66,7 +66,15 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { DayNav, PinnedProgress } from '../ui/today-top';
 import { announce } from '../ui/announce';
 import { palette, type, useWash } from '../ui/theme';
-import { doneSets, routineOf, sessionFor, templateFor, undoWorkout } from '../domain/workouts';
+import {
+  doneSets,
+  routineOf,
+  sessionFor,
+  templateFor,
+  undoWorkout,
+  workoutTarget as targetLine,
+} from '../domain/workouts';
+import { programArea } from '../ui/areas';
 import { CATEGORY_LABELS, logFor } from '../domain/lifelog';
 import { evidenceNote, recordKind, type RecordKind } from '../domain/linked';
 import { WorkoutSheet, WorkoutTarget } from '../ui/workout-sheet';
@@ -476,6 +484,9 @@ export default function TodayScreen() {
       const total = session.exercises.reduce((n, e) => n + e.sets.length, 0);
       return `In progress · ${doneSets(session)} of ${total} sets${moved}`;
     }
+    // Up next names what to aim for, from the last session; with no history, the plan's size.
+    const target = block === nextUp ? targetLine(state, date, block) : null;
+    if (target) return `${target}${moved}`;
     const count = templateFor(state, block.routineId)?.exercises.length ?? 0;
     return `${count} exercise${count === 1 ? '' : 's'}${moved}`;
   };
@@ -602,15 +613,18 @@ export default function TodayScreen() {
     isAnchor(block) && (isToday || date === yesterday) && block.status === 'done'
       ? { what: 'details', body: <MorningCorrection block={block} date={date} /> }
       : undefined;
-  // The caption: a timed objective's time first, then its status, and a quiet Optional last.
+  // The caption: a timed objective's time first, then its status, and a quiet Optional last. Up
+  // next says one thing only: its time when it has one, else its target, timer or status.
   const caption = (block: Block, kind: RecordKind | null, sub: string | null, when?: string) =>
-    [
-      when,
-      recordSub(block, kind) ?? morningLine(block) ?? evidenceNote(state, block, date) ?? sub,
-      block.optional && 'Optional',
-    ]
-      .filter(Boolean)
-      .join(' · ') || null;
+    when && block === nextUp
+      ? when
+      : [
+          when,
+          recordSub(block, kind) ?? morningLine(block) ?? evidenceNote(state, block, date) ?? sub,
+          block.optional && 'Optional',
+        ]
+          .filter(Boolean)
+          .join(' · ') || null;
   const row = (
     block: Block,
     sub: string | null,
@@ -699,6 +713,12 @@ export default function TodayScreen() {
           : `${timeRange(block)}${block.fixed ? ' · Fixed' : ''}`
         : undefined,
     );
+  };
+  // Each row of the list starts with its program's symbol; the neutral one for a program that is
+  // gone, so the titles stay in line.
+  const symbolOf = (programId: string | null | undefined) => {
+    const program = state.programs.find((p) => p.id === programId);
+    return program ? programArea(program).symbol : 'stack';
   };
   // What the folded section holds, so it is clear what opening it shows.
   const moreTitle = isToday ? 'More for today' : 'More for this day';
@@ -955,6 +975,7 @@ export default function TodayScreen() {
                 ? {
                     key: `rested:${r.program.id}`,
                     framed: false,
+                    symbol: symbolOf(r.program.id),
                     node: (
                       <RestedWorkoutRow
                         title={r.title}
@@ -969,6 +990,7 @@ export default function TodayScreen() {
                     key: block!.id,
                     // The next thing to do sits on the Ember tint (ObjectiveRow frames it).
                     framed: block === nextUp && block!.status === 'planned',
+                    symbol: symbolOf(block!.programId),
                     node: listRow(block!),
                   },
             )}

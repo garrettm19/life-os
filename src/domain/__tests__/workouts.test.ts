@@ -16,6 +16,7 @@ import {
   setsText,
   startSession,
   undoWorkout,
+  workoutTarget,
 } from '../workouts';
 import { AT, trainingState } from '../../test-support/fixtures';
 
@@ -118,6 +119,19 @@ describe('workout sessions', () => {
     expect(setsText(sessionFor(state, friday.id)!.exercises[0].sets, 'lb')).toBe(
       '135 lb × 8, 8, 8',
     );
+  });
+
+  it("names the target for a workout from its last session, before it's opened", () => {
+    let state = open(trainingState(), MON);
+    // No history yet: nothing to aim at.
+    expect(workoutTarget(state, MON, upperOn(state, MON))).toBeNull();
+    state = performed(trainingState(), MON, [8, 8, 7], 0);
+    state = open(state, FRI);
+    const friday = upperOn(state, FRI);
+    expect(workoutTarget(state, FRI, friday)).toBe('Bench press · 135 lb × 8');
+    // The same once the session is started.
+    state = startSession(state, FRI, friday, later(4 * 24 * 60));
+    expect(workoutTarget(state, FRI, friday)).toBe('Bench press · 135 lb × 8');
   });
 
   it('editing the plan never rewrites a recorded session', () => {

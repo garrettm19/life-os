@@ -5,6 +5,7 @@ import { setStatus } from '../src/domain/planner';
 import { ensureDay, setRotation } from '../src/domain/rotation';
 import { trainingState } from '../src/test-support/fixtures';
 import { saved, seed } from './support/storage';
+import { skipRow } from './support/today';
 
 // Skip on Today, on a synthetic setup: a two-workout rotation (Upper body, then Lower body,
 // resting on Sundays) with a home routine that follows Upper body, and one daily habit. The browser
@@ -88,7 +89,9 @@ test('Skip on a rotation workout moves it to the next training day, the day stil
   await expect(page.getByTestId('row:Home neck routine')).toBeVisible();
   await expect(board(page, 0, 3)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Skip Upper body', exact: true }).click();
+  // No row shows Skip until it is opened.
+  await expect(page.getByRole('button', { name: /^Skip / })).toHaveCount(0);
+  await skipRow(page, 'Upper body');
   // The workout stays in its place as a quiet row; it and its companion leave the day's count.
   const rested = page.getByTestId('rested:Upper body');
   await expect(rested.getByText('Next training day', { exact: true })).toBeVisible();
@@ -111,7 +114,7 @@ test('Skip on a rotation workout moves it to the next training day, the day stil
   await expect(board(page, 0, 3)).toBeVisible();
 
   // Skip it again and tick the rest: Day Cleared.
-  await page.getByRole('button', { name: 'Skip Upper body', exact: true }).click();
+  await skipRow(page, 'Upper body');
   await expect(rested).toBeVisible();
   await page.getByRole('button', { name: 'Mark Evening walk done', exact: true }).click();
   const party = page.getByTestId('celebration');
@@ -136,7 +139,7 @@ test('Skip on a plain habit excuses it: the count drops and the rest done clears
   await seed(page, rotationState(), { clock: NINE, route: '/' });
   await expect(board(page, 0, 3)).toBeVisible();
   const walk = page.getByTestId('row:Evening walk');
-  await walk.getByRole('button', { name: 'Skip Evening walk', exact: true }).click();
+  await skipRow(page, 'Evening walk');
   // Still on the list, quiet, with Undo; out of the count, and never counted as done.
   await expect(walk.getByRole('button', { name: 'Undo skipping Evening walk' })).toBeVisible();
   await expect(walk.getByText('Skipped', { exact: true })).toBeVisible();

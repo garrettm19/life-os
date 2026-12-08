@@ -3,6 +3,7 @@ import type { Program, Routine, State } from '../src/domain/model';
 import { setRotation } from '../src/domain/rotation';
 import { basicState } from '../src/test-support/basic-state';
 import { saved, seed } from './support/storage';
+import { skipRow } from './support/today';
 
 // Synthetic data only: a rotation of three plain workouts with no workout plans (no exercises),
 // resting on Sundays, and a one-objective cardio program. The browser clock is pinned to Monday,
@@ -82,7 +83,7 @@ test('a rotation of plain workouts ticks in one tap, advances, skips to the next
   await page.clock.setFixedTime(at(10));
   await page.goto('/');
   await expect(page.getByTestId('row:Back / Biceps')).toBeVisible();
-  await page.getByRole('button', { name: 'Skip Back / Biceps', exact: true }).click();
+  await skipRow(page, 'Back / Biceps');
   const rested = page.getByTestId('rested:Back / Biceps');
   await expect(rested.getByText('Next training day', { exact: true })).toBeVisible();
   state = await saved(page);

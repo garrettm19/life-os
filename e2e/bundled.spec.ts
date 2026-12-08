@@ -5,7 +5,7 @@ import { shiftDate } from '../src/domain/model';
 import { generateDay } from '../src/domain/planner';
 import { chooseBackup } from './support/files';
 import { failSaves, restoreSaves, SAVE_FAILED_TEXT, saved, seed } from './support/storage';
-import { openMore } from './support/today';
+import { openMore, openRow } from './support/today';
 
 // A routine bundled into another as a step, on synthetic data.
 
@@ -47,7 +47,9 @@ test('bundled completion is independent, persists through plan changes and backu
   await expect(
     page.getByRole('button', { name: 'Mark Accessory practice done', exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Skip Accessory practice', exact: true }).click();
+  // The step's Skip is in its parent's panel.
+  await openRow(page, 'Strength session');
+  await parentCard.getByRole('button', { name: 'Skip Accessory practice', exact: true }).click();
   await page.getByRole('button', { name: 'Undo Accessory practice', exact: true }).click();
   const before = await saved(page);
   await failSaves(page, 'Synthetic completion failure');

@@ -220,9 +220,11 @@ for (const [width, height] of [
       await expect(
         page.getByRole('button', { name: 'Mark Hips and ankles done', exact: true }),
       ).toBeVisible();
+      // The companion's move and every Skip wait in their rows' panels.
       await expect(
         page.getByRole('button', { name: 'Move Home neck routine to another day' }),
-      ).toBeVisible();
+      ).toHaveCount(0);
+      await expect(list.getByRole('button', { name: /^Skip / })).toHaveCount(0);
       await expect(page.getByText('Record weight · Optional', { exact: true })).toBeVisible();
       if (scale !== 1) await scaleText(page, scale);
       expect(await rowIssues(page), `${width} pt, ${scale * 100}% text, closed`).toEqual([]);
@@ -236,6 +238,13 @@ for (const [width, height] of [
         list.getByText('Controlled contractions, endurance and coordination'),
       ).toBeVisible();
       await expect(list.getByText(`Open ${LONG_LINK} ↗`, { exact: true })).toBeVisible();
+      for (const name of [
+        'Move Home neck routine to another day',
+        'Skip Hips and ankles',
+        'Skip Daily study',
+        'Skip Follow my trading rules',
+      ])
+        await expect(list.getByRole('button', { name, exact: true })).toBeVisible();
       if (scale !== 1) await scaleText(page, scale);
       expect(await rowIssues(page), `${width} pt, ${scale * 100}% text, open`).toEqual([]);
       if (width === 320 && scale === 2)

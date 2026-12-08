@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import type { State } from '../src/domain/model';
 import { trainingState } from '../src/test-support/fixtures';
 import { saved, seed } from './support/storage';
-import { stepDay } from './support/today';
+import { openRow, stepDay } from './support/today';
 
 // Synthetic: Upper body on Monday with a home neck companion. The browser clock is a Monday.
 const MON = '2026-11-09';
@@ -60,6 +60,7 @@ test('the day chips read day numbers as the rest of the app does, never zero-pad
   page,
 }) => {
   await startRotation(page);
+  await openRow(page, 'Home neck routine');
   await page.getByRole('button', { name: 'Move Home neck routine to another day' }).click();
   const chips = page.getByRole('radiogroup', { name: 'Move to' }).getByRole('radio');
   // The sheet draws its chips after it opens: wait for them before reading them all at once.
@@ -75,7 +76,8 @@ test('a companion moves to another day while its parent workout stays', async ({
   await startRotation(page);
   await expect(page.getByRole('button', { name: 'Start Upper body', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark Home neck routine done' })).toBeVisible();
-  // The move sits under its own row, indented to the title, not at the section's edge.
+  // The move sits in its own row's panel, indented to the title, not at the section's edge.
+  await openRow(page, 'Home neck routine');
   const move = page.getByRole('button', { name: 'Move Home neck routine to another day' });
   const row = page.getByTestId('row:Home neck routine');
   expect((await move.boundingBox())!.x).toBeGreaterThanOrEqual((await row.boundingBox())!.x + 56);
@@ -95,6 +97,7 @@ test('a companion moves to another day while its parent workout stays', async ({
   await expect(page.getByRole('button', { name: 'Mark Home neck routine done' })).toHaveCount(0);
   await stepDay(page, 'Next day');
   await expect(page.getByRole('button', { name: 'Mark Home neck routine done' })).toBeVisible();
+  await openRow(page, 'Home neck routine');
   await page.getByRole('button', { name: 'Move Home neck routine to another day' }).click();
   await page.getByRole('button', { name: /Return to/ }).click();
   await expect(page.getByRole('button', { name: 'Mark Home neck routine done' })).toHaveCount(0);
@@ -103,6 +106,7 @@ test('a companion moves to another day while its parent workout stays', async ({
   await expect(page.getByRole('button', { name: 'Start Upper body', exact: true })).toBeVisible();
   state = await saved(page);
   expect(state.days[MON].blocks.find((b) => b.routineId === 'neck')!.movedFrom).toBeUndefined();
+  await openRow(page, 'Home neck routine');
   await page.getByRole('button', { name: 'Move Home neck routine to another day' }).click();
   await page.getByRole('radio', { name: 'Tue 10', exact: true }).click();
   await page.getByRole('button', { name: 'Move Home neck routine to Tue, Nov 10' }).click();

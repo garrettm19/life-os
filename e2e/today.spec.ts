@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import type { State } from '../src/domain/model';
 import { studyState } from '../src/test-support/fixtures';
 import { withDay } from '../src/domain/data';
-import { ensureChecklistDay, setStatus } from '../src/domain/planner';
+import { ensureChecklistDay, generateDay, setStatus } from '../src/domain/planner';
+import { denseState } from './support/dense-state';
 import { saveMoneyReview } from '../src/domain/money';
 import { todayList } from '../src/domain/day-order';
 import { scaleText, scrollMain } from './support/layout-probe';
@@ -112,6 +113,85 @@ test("Today is one list in the order of the day, and tomorrow's preview is read-
   expect(after.days[MON]).toEqual(before.days[MON]);
 });
 
+test('Up next is the largest row, a done row is one dimmed line in place, and each row starts with its program symbol', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // A plain item first in the order of the day, so Up next ticks with one tap.
+  const state = withEssentials(2);
+  for (const program of state.programs)
+    for (const routine of program.routines) if (routine.id === 'job-search') routine.dayOrder = 0;
+  await open(page, state);
+  const list = page.getByTestId('today-list');
+  const rows = list.locator('[data-testid^="row:"]');
+  await expect(rows.first()).toBeVisible();
+  const titles = await rows.evaluateAll((els) =>
+    els.map((el) => el.getAttribute('data-testid')!.slice('row:'.length)),
+  );
+  // One symbol per row, left of its check, and none of them is read out.
+  await expect(list.getByTestId('program-icon')).toHaveCount(titles.length);
+  for (const [i, title] of titles.entries()) {
+    const icon = rows.nth(i).getByTestId('program-icon');
+    await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    const check = rows.nth(i).getByRole('button', { name: new RegExp(`${title}( done)?$`) });
+    expect((await icon.boundingBox())!.x).toBeLessThan((await check.first().boundingBox())!.x);
+  }
+  const height = async (i: number) => (await rows.nth(i).boundingBox())!.height;
+  const first = await height(0);
+  for (let i = 1; i < titles.length; i++) expect(first).toBeGreaterThan(await height(i));
+  const place = (await rows.nth(1).boundingBox())!;
+  // Done: the title and its record share one line, and the row is shorter than it was open.
+  await page.getByRole('button', { name: `Mark ${titles[0]} done`, exact: true }).click();
+  const done = rows.first();
+  const undo = done.getByRole('button', { name: `Undo ${titles[0]}`, exact: true });
+  await expect(undo).toBeVisible();
+  const title = (await done.getByText(titles[0]).last().boundingBox())!;
+  const record = (await done.getByText(/^Done · /).boundingBox())!;
+  expect(Math.abs(title.y + title.height - (record.y + record.height))).toBeLessThan(4);
+  expect(await height(0)).toBeLessThanOrEqual(46);
+  expect(await rows.nth(0).getAttribute('data-testid')).toBe(`row:${titles[0]}`);
+  // The next row took over as the largest.
+  expect(await height(1)).toBeGreaterThan(place.height);
+  const box = (await undo.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  await undo.click();
+  await expect(
+    page.getByRole('button', { name: `Mark ${titles[0]} done`, exact: true }),
+  ).toBeVisible();
+  // A long title is cut short rather than taking a second line once done.
+  const long = 'Morning mobility and stretching routine';
+  await page.getByRole('button', { name: `Mark ${long} done`, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Undo ${long}`, exact: true })).toBeVisible();
+  expect((await page.getByTestId(`row:${long}`).boundingBox())!.height).toBeLessThanOrEqual(46);
+});
+
+test("Up next says one thing: its time, or its workout's target from the last session", async ({
+  page,
+}) => {
+  await seed(page, denseState(), { clock: new Date(2026, 10, 9, 9), route: '/' });
+  await expect(
+    page.getByTestId('row:Upper body').getByText('Bench press · 150 lb × 8', { exact: true }),
+  ).toBeVisible();
+
+  // A timed workout first in the order of the day: its time alone, not its exercise count too.
+  const state = studyState();
+  const workout = state.programs.flatMap((p) => p.routines).find((r) => r.title === 'Upper body')!;
+  Object.assign(workout, {
+    checklist: false,
+    // 8 PM, clear of the other timed work.
+    preferredStart: 1200,
+    duration: 30,
+    fixed: false,
+    dayOrder: 0,
+  });
+  state.days[MON] = generateDay(MON, state.settings, state.programs);
+  await open(page, state);
+  const row = page.getByTestId('row:Upper body');
+  await expect(row.getByText(/^8:00–.8:30.PM$/)).toBeVisible();
+  await expect(row.getByText(/exercise/)).toHaveCount(0);
+});
+
 test('after a missed study day the next Done starts a new run, kept on Progress, not Today', async ({
   page,
 }) => {
@@ -147,7 +227,7 @@ test('study can be skipped from its row; the skip is excused, never completion, 
   const board = page.getByRole('heading', { name: /^0 of \d+ done, / });
   const before = Number(/0 of (\d+)/.exec((await board.getAttribute('aria-label'))!)![1]);
   const row = page.getByTestId('row:Daily study');
-  // Skip sits in the row's details: the trailing action is the Timer.
+  // Skip sits in the row's details, as on every row.
   await row.getByRole('button', { name: 'Show details for Daily study', exact: true }).click();
   await row.getByRole('button', { name: 'Skip Daily study', exact: true }).click();
   const state = await saved(page);
@@ -229,7 +309,7 @@ test('folded steps open below their row from a trailing chevron, and a skipped r
 }) => {
   await open(page);
   const row = page.getByTestId('row:Job search');
-  // VoiceOver hears what the chevron holds; it sits on the row's line with the check and Skip.
+  // VoiceOver hears what the chevron holds; it sits on the row's line with the check.
   const toggle = row.getByRole('button', { name: 'Show 1 step for Job search', exact: true });
   const check = (await row
     .getByRole('button', { name: 'Mark Job search done', exact: true })
@@ -250,7 +330,7 @@ test('folded steps open below their row from a trailing chevron, and a skipped r
   await expect(
     row.getByRole('button', { name: 'Hide 1 step for Job search', exact: true }),
   ).toHaveAttribute('aria-expanded', 'true');
-  // Skipping shows Undo in words where Skip was; it reopens the item.
+  // Skip is in the opened panel. Skipping shows Undo in words on the row; it reopens the item.
   await row.getByRole('button', { name: 'Skip Job search', exact: true }).click();
   await row.getByRole('button', { name: 'Undo skipping Job search', exact: true }).click();
   await expect(
@@ -383,7 +463,7 @@ test('the chevron keeps its own column beside a long title at large text, and on
   const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
   const box = (await toggle.boundingBox())!;
   expect(Math.abs(mid(box) - mid((await check.boundingBox())!))).toBeLessThan(2);
-  // Done drops Skip, but its column stays, so a quick second tap never lands on the chevron.
+  // Done leaves the chevron where it was, so it never moves under a quick second tap.
   await check.click();
   await expect(row.getByRole('button', { name: `Undo ${title}`, exact: true })).toBeVisible();
   expect(Math.abs((await toggle.boundingBox())!.x - box.x)).toBeLessThan(1);
