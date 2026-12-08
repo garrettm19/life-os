@@ -283,6 +283,7 @@ export default function TodayScreen() {
   // How big it is, read from the records each time it draws; never saved.
   const reward = party ? celebrationTier(state, date, today) : null;
   const week = useMemo(() => weekMarks(state, date, today), [state, date, today]);
+  const fresh = useMemo(() => freshStart(state, today), [state, today]);
   // State only changes after a save succeeds, so this never announces an unsaved clear. Loading saved
   // data and changes made while another screen is focused are not announced as if just achieved.
   const lastClear = useRef<{ date: string; cleared: boolean } | null>(null);
@@ -787,7 +788,7 @@ export default function TodayScreen() {
             {isToday ? (
               <TodayHero
                 onWeek={reuseWeek}
-                fresh={freshStart(state, today)}
+                fresh={fresh}
                 progress={progress}
                 streak={streak}
                 week={week}
