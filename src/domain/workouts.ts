@@ -480,8 +480,16 @@ export function topTarget(state: State, date: string, block: Block): string | nu
   const planned = templateFor(state, block.routineId)?.exercises[0];
   const exercise = session?.exercises[0] ?? (planned && snapshot(planned));
   if (!exercise) return null;
-  const previous = previousPerformance(state, exercise, session ?? { id: '', date, startedAt: '' });
-  const goal = exerciseTarget(exercise, previous?.sets);
+  return targetLine(state, exercise, session ?? { id: '', date, startedAt: '' });
+}
+
+/** "Bench press: try 185 × 8", from the exercise's last session before this point; null with none. */
+function targetLine(
+  state: State,
+  exercise: SessionExercise,
+  before: Pick<WorkoutSession, 'id' | 'date' | 'startedAt'>,
+): string | null {
+  const goal = exerciseTarget(exercise, previousPerformance(state, exercise, before)?.sets);
   return goal && `${exercise.name}: try ${goal.next}`;
 }
 
@@ -500,7 +508,7 @@ export type WorkoutSummary = {
    * workout; null when nothing was lifted.
    */
   volume: { total: number; unit: SessionExercise['unit']; change: number | null } | null;
-  /** The first exercise performed, and what its first set will suggest next time. */
+  /** The plan's first exercise, and what its first set will suggest next time. */
   next: string | null;
 };
 
@@ -571,13 +579,8 @@ export function workoutSummary(state: State, sessionId: string): WorkoutSummary 
     .sort((a, b) => b.date.localeCompare(a.date) || b.finishedAt!.localeCompare(a.finishedAt!))[0];
   const earlier = last ? volumeGrams(last) : 0;
 
-  const first = session.exercises.find((e) => e.sets.some((s) => s.done));
-  const goal =
-    first &&
-    exerciseTarget(
-      { ...first, sets: first.sets.map(() => ({ reps: null, load: null, done: false })) },
-      first.sets.filter((s) => s.done),
-    );
+  // The next workout starts from the plan as it is now, not from today's swaps or what was left out.
+  const planned = templateFor(state, session.routineId)?.exercises[0];
 
   return {
     title,
@@ -591,7 +594,10 @@ export function workoutSummary(state: State, sessionId: string): WorkoutSummary 
             change: earlier > 0 ? Math.round(((lifted - earlier) / earlier) * 100) : null,
           }
         : null,
-    next: goal ? `${first.name}: try ${goal.next}` : null,
+    // A date after every session, so this one is part of the history the next workout reads.
+    next: planned
+      ? targetLine(state, snapshot(planned), { id: '', date: '9999-12-31', startedAt: '' })
+      : null,
   };
 }
 

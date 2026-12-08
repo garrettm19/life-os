@@ -293,6 +293,34 @@ describe('workoutSummary', () => {
     expect(summary(finished([set(220.5, 4)], [inKilos])).volume!.change).toBe(-50);
   });
 
+  it("aims next time at the plan's first exercise, not what stood in for it today", () => {
+    const today = session('2026-11-09', [set(70, 10)]);
+    today.exercises[0] = {
+      ...today.exercises[0],
+      exerciseId: 'dumbbell',
+      name: 'Dumbbell press',
+      substitutedFor: { exerciseId: 'upper-a', name: 'Bench press' },
+    };
+    const history = [session('2026-11-02', [set(185, 8)])];
+    const state = { ...trainingState(), workoutSessions: [...history, today] };
+    expect(summary(state).next).toBe('Bench press: try 185 × 8');
+    // With no history of the planned exercise, there is no target to give.
+    expect(summary({ ...state, workoutSessions: [today] }).next).toBeNull();
+  });
+
+  it('keeps that target when the first planned exercise was left unlogged', () => {
+    const today = session('2026-11-09', [set(185, 8, false)]);
+    today.exercises.push({
+      ...today.exercises[0],
+      exerciseId: 'upper-b',
+      name: 'Lat pulldown',
+      sets: [set(100, 10)],
+    });
+    const history = [session('2026-11-02', [set(180, 8)])];
+    const state = { ...trainingState(), workoutSessions: [...history, today] };
+    expect(summary(state).next).toBe('Bench press: try 180 × 8');
+  });
+
   it('has no volume for a bodyweight workout, and no summary for one still open', () => {
     expect(summary(finished([set(0, 12)], [])).volume).toBeNull();
     expect(workoutSummary(training([]), NOW)).toBeNull();
