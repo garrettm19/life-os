@@ -523,19 +523,26 @@ export function workoutSummary(state: State, sessionId: string): WorkoutSummary 
     'workout';
 
   const records: WorkoutSummary['records'] = [];
-  // Blocks under one name are one exercise here, so its record is named once.
-  const lifts = new Map<string, SessionExercise>();
-  for (const e of session.exercises) {
-    if (e.kind === 'time') continue;
-    const key = `${e.name.trim().toLowerCase()}:${e.unit}`;
-    lifts.set(key, { ...e, sets: [...(lifts.get(key)?.sets ?? []), ...e.sets] });
-  }
-  for (const exercise of lifts.values()) {
-    const sets = exercise.sets.filter(weighted);
+  // Blocks under one name are one lift here, whatever their units, so its record is named once.
+  const names = new Set(session.exercises.map((e) => e.name.trim().toLowerCase()));
+  for (const name of names) {
+    const sets = session.exercises
+      .filter((e) => e.kind !== 'time' && sameName(e.name, name))
+      .flatMap((exercise) => exercise.sets.filter(weighted).map((set) => ({ exercise, set })));
     if (!sets.length) continue;
-    const top = (score: (s: (typeof sets)[number]) => number) =>
-      sets.reduce((best, s) => (score(s) > score(best) ? s : best));
-    const add = (kind: RecordKind, set: (typeof sets)[number]) =>
+    type Lifted = (typeof sets)[number];
+    /** An earlier set's load in the unit of the set challenging it, as the live record reads it. */
+    const loadFor = (s: Lifted, other: Lifted) =>
+      exactWeight(s.set.load, s.exercise.unit, other.exercise.unit);
+    // Of the sets at the top load, the one with the most reps.
+    const heaviest = sets.reduce((best, s) => {
+      const bar = loadFor(best, s);
+      return s.set.load > bar || (s.set.load === bar && s.set.reps > best.set.reps) ? s : best;
+    });
+    const strongest = sets.reduce((best, s) =>
+      oneRepMax(s.set.load, s.set.reps) > oneRepMax(loadFor(best, s), best.set.reps) ? s : best,
+    );
+    const add = (kind: RecordKind, { exercise, set }: Lifted) =>
       records.push({
         exercise: exercise.name,
         kind,
@@ -543,16 +550,11 @@ export function workoutSummary(state: State, sessionId: string): WorkoutSummary 
         reps: set.reps,
         unit: exercise.unit,
       });
-    // Of the sets at the top load, the one with the most reps.
-    const heaviest = top((s) => s.load * 10_000 + s.reps);
-    const strongest = top((s) => oneRepMax(s.load, s.reps));
-    const loadRecord = recordFor(state, session, exercise, heaviest).heaviest;
+    const recordOf = (s: Lifted) => recordFor(state, session, s.exercise, s.set);
+    const loadRecord = recordOf(heaviest).heaviest;
     if (loadRecord) add('heaviest', heaviest);
     // One set is named once: as the heaviest when it is both.
-    if (
-      recordFor(state, session, exercise, strongest).oneRepMax &&
-      !(loadRecord && strongest === heaviest)
-    )
+    if (recordOf(strongest).oneRepMax && !(loadRecord && strongest === heaviest))
       add('oneRepMax', strongest);
   }
 

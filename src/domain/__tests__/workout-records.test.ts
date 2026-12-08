@@ -198,6 +198,24 @@ describe('an exercise planned twice in one workout', () => {
     expect(liveRecord(state, NOW, 'upper-a', 0)).toBe('heaviest');
   });
 
+  it('names one winner when the two blocks are in different units, as it was logged', () => {
+    const current = session('2026-11-09', [set(60, 8)], { unit: 'kg' });
+    current.exercises.push({
+      ...current.exercises[0],
+      exerciseId: 'back-off',
+      unit: 'lb',
+      sets: [set(110, 8)],
+    });
+    const state = {
+      ...trainingState(),
+      workoutSessions: [session('2026-11-02', [set(100, 8)]), current],
+    };
+    // 60 kg is 132.3 lb, so the 110 lb set is no second record.
+    expect(workoutSummary(state, NOW)!.records).toEqual([
+      { exercise: 'Bench press', kind: 'heaviest', load: 60, reps: 8, unit: 'kg' },
+    ]);
+  });
+
   it('names the record once in the summary', () => {
     const state = twice('completed', [set(190, 3)]);
     expect(workoutSummary(state, NOW)!.records.map((r) => [r.kind, r.load])).toEqual([
