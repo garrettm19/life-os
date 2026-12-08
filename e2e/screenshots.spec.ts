@@ -70,7 +70,7 @@ const tiers: [string, number][] = [
 for (const width of widths) {
   for (const [tier, before] of tiers) {
     test(`the ${tier} celebration at ${width} pt`, async ({ page }) => {
-      test.skip(!!only && !only.includes('celebration'), 'Not in SCREENSHOT_ONLY.');
+      if (only && !only.includes('celebration')) return;
       await page.setViewportSize({ width, height: heights[width] });
       // Reduce Motion: the final state, with nothing still moving.
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -84,7 +84,7 @@ for (const width of widths) {
   }
 
   test(`the clean-page Monday at ${width} pt`, async ({ page }) => {
-    test.skip(!!only && !only.includes('today'), 'Not in SCREENSHOT_ONLY.');
+    if (only && !only.includes('today')) return;
     await page.setViewportSize({ width, height: heights[width] });
     // No run going, and nothing cleared since before the weekend.
     const state = runOf(0);
