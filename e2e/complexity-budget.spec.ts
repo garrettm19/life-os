@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { withDay } from '../src/domain/data';
 import type { State } from '../src/domain/model';
 import { editBlock, makeBlock } from '../src/domain/planner';
+import { setRotation } from '../src/domain/rotation';
 import { DENSE_TODAY, denseState } from './support/dense-state';
 import { seed } from './support/storage';
 import { openMore } from './support/today';
@@ -67,21 +68,81 @@ test('Today stays within its section budget', async ({ page }) => {
   expect(await sections(page).count()).toBeLessThanOrEqual(TODAY_SECTION_BUDGET);
 });
 
-test('blocks added by hand are counted as sections too', async ({ page }) => {
-  // The dense day has no block still waiting for a time: add one, so that section is drawn.
-  const state = denseState();
+/** Adds a block that is still waiting for a time, which the dense day has none of. */
+function withParcel(state: State): State {
   const day = editBlock(
     state.days[DENSE_TODAY],
     makeBlock(`${DENSE_TODAY}:manual:errand`, 'Pick up the parcel', null, 30),
     state.settings,
   );
-  await openToday(page, withDay(state, day));
+  return withDay(state, day);
+}
+
+test('blocks added by hand are counted as sections too', async ({ page }) => {
+  // With a block waiting for a time, that section is drawn too.
+  await openToday(page, withParcel(denseState()));
   for (const name of ['Schedule', 'Needs a time'])
     await expect(sections(page).filter({ has: page.getByRole('heading', { name }) })).toHaveCount(
       1,
     );
   expect(await unmarked(page)).toEqual([]);
   expect(await sections(page).count()).toBeLessThanOrEqual(TODAY_SECTION_BUDGET);
+});
+
+test('two rotations resting on the busiest day stay within the budget', async ({ page }) => {
+  // The dense day with a block waiting for a time, and two rotations that rest on Mondays.
+  let state = withParcel(denseState());
+  for (const [id, title] of [
+    ['strength', 'Strength'],
+    ['running', 'Running'],
+  ]) {
+    const workout = `${id}-a`;
+    state = setRotation(
+      {
+        ...state,
+        programs: [
+          ...state.programs,
+          {
+            id,
+            title,
+            group: title,
+            goalIds: [],
+            routines: [
+              {
+                id: workout,
+                title: `${title} session A`,
+                duration: null,
+                weekdays: [2],
+                preferredStart: null,
+                enabled: true,
+                fixed: false,
+                steps: [],
+                bundledInto: null,
+                checklist: true,
+              },
+            ],
+          },
+        ],
+      },
+      id,
+      { order: [workout], restDays: [1], startWith: null },
+      NINE.toISOString(),
+    );
+  }
+  await openToday(page, state);
+  // Each rotation still has its own line and its own way to train anyway.
+  await expect(page.getByTestId('rest-day')).toHaveText([
+    /^Strength · rest day · next up: Strength session A/,
+    /^Running · rest day · next up: Running session A/,
+  ]);
+  for (const title of ['Strength', 'Running'])
+    await expect(
+      page.getByRole('button', { name: `Train ${title} today instead of resting` }),
+    ).toBeVisible();
+  await expect(page.getByTestId('housekeeping')).toBeVisible();
+  expect(await unmarked(page)).toEqual([]);
+  expect(await sections(page).count()).toBeLessThanOrEqual(TODAY_SECTION_BUDGET);
+  await page.screenshot({ path: 'test-results/budget-two-rest-days.png' });
 });
 
 test('a wrapped section does not hide unmarked blocks elsewhere in the column', async ({

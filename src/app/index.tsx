@@ -908,23 +908,27 @@ export default function TodayScreen() {
       {/* A rest day is part of today's plan: one line says why no workout is listed and what is
           next, so the list still starts near the top. Once the day is cleared, Train anyway waits
           in the fold, so a finished day offers no more work above it. A line too long to share
-          its row wraps the button under it, never into a narrow column beside it. */}
-      {resting.map((p) => (
-        <TodaySection key={p.id}>
-          <View
-            testID="rest-day"
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              columnGap: 12,
-              rowGap: 6,
-            }}>
-            <Text style={[type.caption, { flexGrow: 1, flexShrink: 1 }]}>{restDayLine(p)}</Text>
-            {!progress.cleared && trainAnyway(p)}
-          </View>
+          its row wraps the button under it, never into a narrow column beside it. Several
+          programs resting share one section, so they cost the day's budget only once. */}
+      {resting.length > 0 && (
+        <TodaySection style={{ gap: 12 }}>
+          {resting.map((p) => (
+            <View
+              key={p.id}
+              testID="rest-day"
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                columnGap: 12,
+                rowGap: 6,
+              }}>
+              <Text style={[type.caption, { flexGrow: 1, flexShrink: 1 }]}>{restDayLine(p)}</Text>
+              {!progress.cleared && trainAnyway(p)}
+            </View>
+          ))}
         </TodaySection>
-      ))}
+      )}
       {projectedLines.map((w) => (
         <TodaySection key={w.program.id}>
           <Text testID="projected-workout" style={type.caption}>
