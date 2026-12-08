@@ -198,9 +198,9 @@ describe('a row in three columns', () => {
       .map((n) => n.props.accessibilityLabel as string)
       .filter((label, i, all) => all.indexOf(label) === i);
 
-  it('holds the chevron, named with the step count, then Skip, in a column that never shrinks', () => {
+  it('holds only the chevron, named with the step count, in a column that never shrinks', () => {
     const tree = render(withSteps('planned'));
-    expect(trailing(tree)).toEqual(['Show 3 steps for Get ready', 'Skip Get ready']);
+    expect(trailing(tree)).toEqual(['Show 3 steps for Get ready']);
     const toggle = tree.root.findByType(FoldToggle).findByProps({ accessibilityRole: 'button' });
     expect(toggle.props['aria-expanded']).toBe(false);
     expect(toggle.props.style).toMatchObject({ width: 44, height: 44 });
@@ -224,6 +224,53 @@ describe('a row in three columns', () => {
     expect(trailing(render(withSteps('skipped')))).toEqual([
       'Show 3 steps for Get ready',
       'Undo skipping Get ready',
+    ]);
+  });
+
+  it('keeps Skip in the opened panel and as a VoiceOver action on the open row only', async () => {
+    const onSkip = jest.fn();
+    const onEdit = jest.fn();
+    const mobility = (status: Block['status'], tickOnTap = true) =>
+      createElement(ObjectiveRow, {
+        title: 'Mobility',
+        status,
+        editLabel: 'Edit Mobility',
+        checkLabel: 'Mark Mobility done',
+        skipLabel: 'Skip Mobility',
+        onEdit,
+        onCheck: () => {},
+        onSkip,
+        tickOnTap,
+      });
+    const tree = render(mobility('planned'));
+    const skips = () =>
+      tree.root.findAll(
+        (n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Skip Mobility',
+      );
+    expect(skips()).toHaveLength(0);
+    // With nothing else folded, the chevron still opens the panel that holds Skip.
+    await press(tree.root.findByType(FoldToggle).findByProps({ accessibilityRole: 'button' }));
+    expect(skips().length).toBeGreaterThan(0);
+    const heading = (t: ReactTestRenderer) =>
+      t.root.findAll((n) => n.props.accessibilityActions !== undefined)[0];
+    expect(heading(tree).props.accessibilityActions).toEqual([
+      { name: 'longpress', label: 'Edit Mobility' },
+      { name: 'skip', label: 'Skip Mobility' },
+    ]);
+    const act_ = async (actionName: string) =>
+      act(async () => heading(tree).props.onAccessibilityAction({ nativeEvent: { actionName } }));
+    await act_('skip');
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(onEdit).not.toHaveBeenCalled();
+    await act_('longpress');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    // A row that opens its screen on tap offers Skip too.
+    expect(heading(render(mobility('planned', false))).props.accessibilityActions).toEqual([
+      { name: 'skip', label: 'Skip Mobility' },
+    ]);
+    expect(heading(render(mobility('done'))).props.accessibilityActions).toEqual([
+      { name: 'longpress', label: 'Edit Mobility' },
     ]);
   });
 

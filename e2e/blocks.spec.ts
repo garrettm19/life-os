@@ -5,7 +5,7 @@ import { studyState } from '../src/test-support/fixtures';
 import { emptyState } from '../src/domain/model';
 import { makeBlock } from '../src/domain/planner';
 import { failSaves, restoreSaves, SAVE_FAILED_TEXT, saved, seed } from './support/storage';
-import { openMore } from './support/today';
+import { openMore, skipRow } from './support/today';
 
 // Blocks on Today: editing, a time that overlaps another block, and actions with no scheduled
 // time. Synthetic data only, on the next Monday after the real date, so the day can be planned.
@@ -160,7 +160,7 @@ test('unscheduled actions can be completed, skipped and undone without inventing
     ),
   ).toBe(true);
   await card.getByRole('button', { name: 'Undo Example unscheduled task', exact: true }).click();
-  await card.getByRole('button', { name: 'Skip Example unscheduled task', exact: true }).click();
+  await skipRow(page, 'Example unscheduled task');
   await expect(card.getByText('Skipped without a scheduled time.', { exact: true })).toBeVisible();
   await card.getByRole('button', { name: 'Undo Example unscheduled task', exact: true }).click();
   await expect(

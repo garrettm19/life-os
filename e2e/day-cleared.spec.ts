@@ -3,7 +3,7 @@ import { State, emptyState } from '../src/domain/model';
 import { nextMonday } from './support/dates';
 import { importSetup } from './support/files';
 import { failSaves, restoreSaves, SAVE_FAILED_TEXT, savedText, seed } from './support/storage';
-import { openMore } from './support/today';
+import { openMore, skipRow } from './support/today';
 
 // Day Cleared from synthetic setup files: every due objective done clears the day, a skipped one
 // is excused, and a day of only skips, a failed save or a timed session not yet on the board
@@ -281,14 +281,14 @@ test('completing every due objective clears the day; a skip is excused, a day of
   await page.getByRole('button', { name: 'Undo Example first objective', exact: true }).click();
   await expect(page.getByText('Day cleared')).toHaveCount(0);
   await expect(page.getByLabel(/1 of 2 objectives complete/)).toBeVisible();
-  await page.getByRole('button', { name: 'Skip Example first objective', exact: true }).click();
+  await skipRow(page, 'Example first objective');
   // The skip is excused, never done: the other objective done clears the day, one of one.
   await expect(page.getByText('Day cleared')).toBeVisible();
   await expect(page.getByLabel(/1 of 1 objectives complete/)).toBeVisible();
   await expect(page.getByText(/undo the skip/i)).toHaveCount(0);
   // With everything skipped nothing was done, so the day is not cleared.
   await page.getByRole('button', { name: 'Undo Example second objective', exact: true }).click();
-  await page.getByRole('button', { name: 'Skip Example second objective', exact: true }).click();
+  await skipRow(page, 'Example second objective');
   await expect(page.getByText('Day cleared')).toHaveCount(0);
   await expect(page.getByText('All skipped · not cleared', { exact: true })).toBeVisible();
 });

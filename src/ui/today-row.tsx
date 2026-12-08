@@ -2,11 +2,11 @@ import { memo, ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { Block } from '../domain/model';
 import { openObjective } from '../domain/objectives';
-import { BundledRoutines } from './bundled-routines';
+import { BundledRoutines, useSkipStep } from './bundled-routines';
 import { LinkButton } from './controls';
 import { InstructionLinks } from './instructions';
 import { CheckSquare } from './mission';
-import { ObjectiveRow, TrailingAction } from './objective-row';
+import { ObjectiveRow, ProgramIcon, TrailingAction } from './objective-row';
 import { fonts, palette, type } from './theme';
 
 /** What a row on Today can do. Kept in one stable object, so a row re-renders only for its own data. */
@@ -20,38 +20,45 @@ export type RowActions = {
 };
 
 /**
- * What sits under a row on Today: its bundled steps and the companion move, indented to the row's
- * title so it reads as that objective's action.
+ * A row's other actions in its panel: Skip for each bundled step still open, and the companion's
+ * move to another day.
  */
-function RowExtras({
+function PanelActions({
   block,
   date,
   canMove,
   onMove,
-  nextStepId,
 }: {
   block: Block;
   date: string;
   canMove: boolean;
   onMove: () => void;
-  nextStepId?: string;
 }) {
+  const skipStep = useSkipStep(block, date);
   return (
     <>
-      <BundledRoutines block={block} date={date} nextStepId={nextStepId} />
+      {openSteps(block).map((step) => (
+        <TrailingAction
+          key={step.id}
+          title={`Skip ${step.title}`}
+          label={`Skip ${step.title}`}
+          onPress={() => skipStep(step.id)}
+        />
+      ))}
       {canMove && (
-        <View style={{ paddingLeft: 56, alignItems: 'flex-start' }}>
-          <LinkButton
-            title="Move to another day"
-            label={`Move ${block.title} to another day`}
-            tone="dim"
-            onPress={onMove}
-          />
-        </View>
+        <LinkButton
+          title="Move to another day"
+          label={`Move ${block.title} to another day`}
+          tone="dim"
+          onPress={onMove}
+        />
       )}
     </>
   );
 }
+
+const openSteps = (block: Block) =>
+  (block.bundledSteps ?? []).filter((step) => step.status === 'planned');
 
 /**
  * One objective on Today. Memoized: its props are the block (whose object changes only when the
@@ -74,6 +81,7 @@ export const TodayRow = memo(function TodayRow({
   actions,
   trailing,
   details,
+  canSkip = true,
 }: {
   block: Block;
   date: string;
@@ -91,8 +99,10 @@ export const TodayRow = memo(function TodayRow({
   links: InstructionLinks;
   canMove: boolean;
   actions: RowActions;
-  /** Replaces Skip while open (the study row's Timer). */
+  /** At the row's edge while open (the study row's Timer). */
   trailing?: ReactNode;
+  /** False while a study timer runs: that session ends through itself. */
+  canSkip?: boolean;
   /**
    * Folded details: the study row's resources and reminder, or the morning anchor's correction
    * (after its steps).
@@ -117,17 +127,21 @@ export const TodayRow = memo(function TodayRow({
       onEdit={() => actions.edit(block)}
       onCheck={() => actions.check(block)}
       tickOnTap={tickOnTap}
-      onSkip={() => void actions.skip(block)}
+      onSkip={canSkip ? () => void actions.skip(block) : undefined}
+      actions={
+        canMove || openSteps(block).length ? (
+          <PanelActions
+            block={block}
+            date={date}
+            canMove={canMove}
+            onMove={() => actions.move(block)}
+          />
+        ) : undefined
+      }
       instructions={steps ? { steps: block.steps, links } : undefined}
       trailing={trailing}
       details={details}>
-      <RowExtras
-        block={block}
-        date={date}
-        canMove={canMove}
-        onMove={() => actions.move(block)}
-        nextStepId={nextStepId}
-      />
+      <BundledRoutines block={block} date={date} nextStepId={nextStepId} />
     </ObjectiveRow>
   );
 });
@@ -152,6 +166,7 @@ export function RestedWorkoutRow({
   return (
     <View testID={`rested:${title}`} style={{ paddingVertical: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
+        <ProgramIcon />
         <CheckSquare status="skipped" label={undoLabel} onPress={onUndo} />
         <View
           accessible
