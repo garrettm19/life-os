@@ -290,6 +290,31 @@ export function setSuggestion(
   };
 }
 
+/**
+ * "Bench press · 135 lb × 8": the first set the workout will suggest for its first exercise that
+ * has a last session, so Today can name the target before the workout is opened. A session already
+ * started for this occurrence is read as it is (a swapped exercise included). Null with no history.
+ */
+export function workoutTarget(state: State, date: string, block: Block): string | null {
+  const session = sessionFor(state, block.id);
+  const exercises =
+    session?.exercises ?? templateFor(state, block.routineId)?.exercises.map(snapshot) ?? [];
+  // Not started yet: everything finished up to the end of this day counts as earlier.
+  const before = session ?? ({ id: '', date, startedAt: '￿' } as WorkoutSession);
+  for (const exercise of exercises) {
+    const previous = previousPerformance(state, exercise, before);
+    if (!previous) continue;
+    const { reps, load, seconds } = setSuggestion(exercise, previous.sets, 0);
+    const timed = exercise.kind === 'time';
+    if (timed && seconds === null) continue;
+    const set = timed
+      ? { reps: null, load: null, seconds, done: false }
+      : { reps, load, done: false };
+    return `${exercise.name} · ${setsText([set], exercise.unit)}`;
+  }
+  return null;
+}
+
 /** "135 lb × 8, 8, 7" when the load is constant, else "135 × 8, 140 × 6 lb". */
 export function setsText(sets: LoggedSet[], unit: string): string {
   if (!sets.length) return '';
