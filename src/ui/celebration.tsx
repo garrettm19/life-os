@@ -147,7 +147,10 @@ function BurstPiece({ i, width, height }: { i: number; width: number; height: nu
 }
 
 function Confetti({ burst }: { burst: boolean }) {
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  // The overlay's own width, which the modal caps below a wide window's. The pieces wait for it,
+  // so none starts from the wrong place.
+  const [width, setWidth] = useState(0);
   const Piece = burst ? BurstPiece : ConfettiPiece;
   return (
     <View
@@ -155,10 +158,12 @@ function Confetti({ burst }: { burst: boolean }) {
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
-      {Array.from({ length: burst ? BURST_PIECES : PIECES }, (_, i) => (
-        <Piece key={i} i={i} width={width} height={height} />
-      ))}
+      {width > 0 &&
+        Array.from({ length: burst ? BURST_PIECES : PIECES }, (_, i) => (
+          <Piece key={i} i={i} width={width} height={height} />
+        ))}
     </View>
   );
 }

@@ -14,6 +14,7 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 ### Fixed
 
 - Today no longer says the streak is held once a protected day has been cleared after all.
+- On a wide browser window, the celebration's confetti and milestone burst now stay within the celebration instead of spreading across the window's width.
 
 ### Added
 

@@ -126,6 +126,42 @@ test('a milestone counts its run up in gold, with a burst', async ({ page }) => 
   await page.screenshot({ path: 'test-results/celebration-milestone.png' });
 });
 
+/** The confetti overlay's width and middle, and where each of its pieces starts across it. */
+async function scatter(page: Page, id: 'confetti' | 'confetti-burst', pieces: number) {
+  const overlay = page.getByTestId(id);
+  await expect(overlay.locator(':scope > *')).toHaveCount(pieces);
+  return overlay.evaluate((el) => ({
+    width: el.clientWidth,
+    middle: el.getBoundingClientRect().left + el.clientWidth / 2,
+    starts: [...el.children].map((child) => parseFloat(getComputedStyle(child).left)),
+  }));
+}
+
+test('on a wide window the burst starts over the milestone figure, not the window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, runOf(6), 'no-preference');
+  const party = await clear(page);
+  const burst = await scatter(page, 'confetti-burst', 64);
+  // The overlay is the modal's column, narrower than the window.
+  expect(burst.width).toBe(640);
+  expect(new Set(burst.starts)).toEqual(new Set([burst.width / 2]));
+  const figure = (await party.getByTestId('milestone-figure').boundingBox())!;
+  expect(Math.abs(burst.middle - (figure.x + figure.width / 2))).toBeLessThanOrEqual(1);
+});
+
+test('on a wide window the plain confetti falls inside the modal', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, runOf(4), 'no-preference');
+  await clear(page);
+  const confetti = await scatter(page, 'confetti', 30);
+  expect(confetti.width).toBe(640);
+  expect(Math.max(...confetti.starts)).toBeLessThan(confetti.width);
+  // Still spread across it, not bunched at one side.
+  expect(Math.max(...confetti.starts)).toBeGreaterThan(confetti.width * 0.75);
+});
+
 test('day 66 says how long a habit takes, and Reduce Motion shows the final number', async ({
   page,
 }) => {
