@@ -2,7 +2,7 @@ import { anchorRoutine, backOnTime, morningOn } from './anchor';
 import { State, dateObject, displayDate, displayTime, shiftDate, weekStartOf } from './model';
 import { weightChange, weightHistory } from './measurements';
 import { formatMoney } from './money';
-import { dayClearStreak, dayOutcome } from './objectives';
+import { dayClearRuns, dayClearStreak, dayOutcome } from './objectives';
 import { dateText, weightChangeText } from './progress';
 
 // Progress worth feeling, read only from what was recorded: a lift heavier than every earlier
@@ -12,7 +12,7 @@ import { dateText, weightChangeText } from './progress';
 // every moment is derived again from the records, so Undo or a correction changes it too. No
 // points, levels or badges (docs/decisions/0003-one-rule-for-day-cleared.md).
 
-export type MomentKind = 'streak' | 'lift' | 'money' | 'morning';
+export type MomentKind = 'streak' | 'lift' | 'week' | 'money' | 'morning';
 
 export type Moment = {
   id: string;
@@ -138,7 +138,42 @@ export function morningMoment(state: State, date: string, today: string): Moment
   };
 }
 
-/** Everything worth noticing about one day, most personal first: the streak, mornings, lifts, money. */
+/** Earlier Monday-to-Sunday weeks a week must beat to be called the best in a while. */
+const BEST_WEEK_OF = 4;
+
+/**
+ * The cleared day that put its week ahead of each of the four weeks before it, so it is said once a
+ * week. The records must reach back four weeks, and one of those weeks must have a cleared day: a
+ * first week, or the first day back after an empty month, is not a best.
+ */
+export function bestWeekMoment(state: State, date: string): Moment | null {
+  if (dayOutcome(state, date) !== 'cleared') return null;
+  const weeks = clearedByWeek(state, date, BEST_WEEK_OF + 1);
+  const { cleared } = weeks[BEST_WEEK_OF];
+  const toBeat = Math.max(...weeks.slice(0, BEST_WEEK_OF).map((w) => w.cleared));
+  // One more than the best of them: this is the day the week passed it.
+  if (toBeat === 0 || cleared !== toBeat + 1) return null;
+  const reach = shiftDate(weeks[0].weekStart, 6);
+  if (!Object.keys(state.days).some((d) => d <= reach)) return null;
+  return {
+    id: `week:${date}`,
+    kind: 'week',
+    direction: 'up',
+    title: `Best week in ${BEST_WEEK_OF} weeks`,
+    detail: `${cleared} days cleared this week`,
+  };
+}
+
+/** What the records hold that was not expected: lift bests, then a best week. */
+function surprises(state: State, date: string): Moment[] {
+  const week = bestWeekMoment(state, date);
+  return [...liftBests(state, date), ...(week ? [week] : [])];
+}
+
+/**
+ * Everything worth noticing about one day, most personal first: the streak, mornings, lifts, the
+ * week, money.
+ */
 export function dayMoments(state: State, date: string, today: string): Moment[] {
   const streak = streakMoment(state, date, today);
   const morning = morningMoment(state, date, today);
@@ -146,9 +181,49 @@ export function dayMoments(state: State, date: string, today: string): Moment[] 
   return [
     ...(streak ? [streak] : []),
     ...(morning ? [morning] : []),
-    ...liftBests(state, date),
+    ...surprises(state, date),
     ...(money ? [money] : []),
   ];
+}
+
+/** The Day Clear run lengths that are milestones. After the last one, every 100 is too. */
+export const MILESTONES: readonly number[] = [3, 7, 14, 30, 66, 100, 200, 365];
+
+export function isMilestone(run: number): boolean {
+  return MILESTONES.includes(run) || (run > MILESTONES[MILESTONES.length - 1] && run % 100 === 0);
+}
+
+export type CelebrationTier = 'clear' | 'comeback' | 'milestone';
+
+/** A day was left open, past finishing, since the last cleared day before `date`. */
+function cameBack(state: State, date: string, today: string): boolean {
+  const earlier = dayClearRuns(state, shiftDate(date, -1), today);
+  for (let i = earlier.length - 1; i >= 0; i--) {
+    const { outcome, held } = earlier[i];
+    if (outcome === 'cleared') return false;
+    // Protected, nothing due and never opened are not misses: the streak walk passes them too.
+    if (outcome === 'open' && !held) return true;
+  }
+  return false;
+}
+
+/**
+ * How big the celebration of a cleared day is, and what else its records hold; null for a day that
+ * is not cleared. A milestone is the day the Day Clear run reached one of `MILESTONES`; a comeback
+ * is the first cleared day after a missed one. Derived from the records every time and never saved,
+ * so Undo and edits change it too.
+ */
+export function celebrationTier(
+  state: State,
+  date: string,
+  today: string,
+): { tier: CelebrationTier; surprises: Moment[] } | null {
+  if (dayOutcome(state, date) !== 'cleared') return null;
+  const run = dayClearStreak(state, date, today).current;
+  return {
+    tier: isMilestone(run) ? 'milestone' : cameBack(state, date, today) ? 'comeback' : 'clear',
+    surprises: surprises(state, date),
+  };
 }
 
 /** The streak before and after `date`, for counting up: the run held into the day, then through it. */
@@ -170,6 +245,26 @@ export function growthCaption(step: { before: number; after: number; bestBefore:
   if (step.before > 0) return `Up from ${step.before}`;
   if (step.after !== 1) return null;
   return step.bestBefore > 0 ? 'Back on track' : 'A new run starts today';
+}
+
+/** Days in a row without a cleared day before a Monday or a 1st is offered as a clean page. */
+const FRESH_AFTER = 3;
+
+/**
+ * The line a new week or month opens with after at least three days without a cleared day, while no
+ * run is going and today is not cleared yet; otherwise null. A held run is never talked over, and
+ * records must reach back those days, so a new install is not greeted with it. Derived, never saved.
+ */
+export function freshStart(state: State, today: string): string | null {
+  const newMonth = today.endsWith('-01');
+  if (!newMonth && dateObject(today).getDay() !== 1) return null;
+  if (dayOutcome(state, today) === 'cleared') return null;
+  if (dayClearStreak(state, today, today).current > 0) return null;
+  for (let ago = 1; ago <= FRESH_AFTER; ago++)
+    if (dayOutcome(state, shiftDate(today, -ago)) === 'cleared') return null;
+  const reach = shiftDate(today, -FRESH_AFTER);
+  if (!Object.keys(state.days).some((d) => d <= reach)) return null;
+  return newMonth ? 'New month, clean page' : 'New week, clean page';
 }
 
 export type WeekDayMark = {

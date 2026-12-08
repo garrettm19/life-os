@@ -124,7 +124,7 @@ import { TradingRow } from '../ui/trading-card';
 import { TodayFocus } from '../ui/focus-card';
 import { activeFocus } from '../domain/focus';
 import { Celebration } from '../ui/celebration';
-import { dayMoments, streakStep, weekMarks } from '../domain/moments';
+import { celebrationTier, dayMoments, freshStart, streakStep, weekMarks } from '../domain/moments';
 import { anchorCaption, anchorRoutine } from '../domain/anchor';
 import { MorningCorrection } from '../ui/morning-correction';
 import { DayOrderSheet } from '../ui/day-order-sheet';
@@ -280,7 +280,10 @@ export default function TodayScreen() {
   const [ringClosed, setRingClosed] = useState<string | null>(null);
   if (ringClosed !== null && celebrated !== ringClosed) setRingClosed(null);
   const party = partyDue && (reduced || ringClosed === date);
+  // How big it is, read from the records each time it draws; never saved.
+  const reward = party ? celebrationTier(state, date, today) : null;
   const week = useMemo(() => weekMarks(state, date, today), [state, date, today]);
+  const fresh = useMemo(() => freshStart(state, today), [state, today]);
   // State only changes after a save succeeds, so this never announces an unsaved clear. Loading saved
   // data and changes made while another screen is focused are not announced as if just achieved.
   const lastClear = useRef<{ date: string; cleared: boolean } | null>(null);
@@ -785,6 +788,7 @@ export default function TodayScreen() {
             {isToday ? (
               <TodayHero
                 onWeek={reuseWeek}
+                fresh={fresh}
                 progress={progress}
                 streak={streak}
                 week={week}
@@ -831,8 +835,9 @@ export default function TodayScreen() {
           />
         </TodaySection>
       )}
-      {party && (
+      {reward && (
         <Celebration
+          tier={reward.tier}
           progress={progress}
           streak={streakStep(state, date, today)}
           week={week}

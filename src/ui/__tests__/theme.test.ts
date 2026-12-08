@@ -79,6 +79,24 @@ describe.each(['light', 'dark'] as const)('%s appearance contrast', (appearance)
     ).toEqual([]);
   });
 
+  it('keeps the record gold readable: on the page, cards, its tint and the washes', () => {
+    expect(
+      failures(
+        t,
+        [
+          ...cross(['best', 'bestText'], ['canvas', 'surface', 'bestTint']),
+          ...cross(['bestText'], ['washWarm', 'washRose', 'washMint']),
+          // The words on the milestone's gold wash and in a record's tile.
+          ...cross(['label', 'label2', 'label3', 'doneText'], ['bestTint']),
+        ],
+        4.5,
+      ),
+    ).toEqual([]);
+    // It only ever means a record or a milestone: never the color of now, done or an error.
+    for (const meaning of [t.done, t.doneText, t.accent, t.accentText, t.danger, t.areaSun])
+      for (const gold of [t.best, t.bestText]) expect(gold).not.toBe(meaning);
+  });
+
   it('keeps the ink on every filled button at 4.5:1', () => {
     expect(
       failures(

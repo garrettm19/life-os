@@ -13,7 +13,7 @@ One visual system: warm paper in light and warm charcoal in dark, following the 
 
 - **Usability over decoration.** Where the two conflict, the clearer layout wins.
 - **Show only what is in use.** The tab bar is Today, Programs and Progress. An optional area (study, trading, money, weight, timed blocks, circuits, career) draws nothing until an active routine uses it: screens ask `areasInUse` (`src/domain/features.ts`) and never check routine types themselves.
-- **One meaning per color.** Ember (`accent`) means now: the next objective, today, the selected tab. Fern (`done`) means done. They never swap. Red marks errors, a broken rule and the edge of a confirm before a saved record is deleted, nothing else; a missed day or a skip is never red. A past day that was not cleared is never Ember either: its line is secondary text on the quiet fill, and Not cleared in the streak details is faint and regular, quieter than a green Cleared.
+- **One meaning per color.** Ember (`accent`) means now: the next objective, today, the selected tab. Fern (`done`) means done. Gold (`best`) means a record or a milestone, and nothing else. They never swap. Red marks errors, a broken rule and the edge of a confirm before a saved record is deleted, nothing else; a missed day or a skip is never red. A past day that was not cleared is never Ember either: its line is secondary text on the quiet fill, and Not cleared in the streak details is faint and regular, quieter than a green Cleared.
 - **Neutral primaries.** The primary button is filled in the text color, so green stays the reward and Ember stays "now".
 - **Each figure once**, with its chart beside it.
 - **Real targets.** Every control is at least 44 × 44 pt, except the days of the 28-day study and trading calendars: each is 44 pt tall and spans its whole column, which can be narrower than 44 pt (at least 32 pt) on the smallest phones. Today's week rings do the same under 375 pt (see Rings).
@@ -51,10 +51,11 @@ Every color token has a light and a dark value (`tokens.light`, `tokens.dark`). 
 | `label3`  | `#6B645C` | `#9A9187` | Small labels                                     |
 | `accent`  | `#AE4E18` | `#FF9A57` | Ember: the active check, today, the selected tab |
 | `done`    | `#1C7A50` | `#5FD3A6` | Fern: done checks, progress fills                |
+| `best`    | `#7F5F00` | `#EFC553` | Gold: a record or a milestone                    |
 | `danger`  | `#B3412E` | `#E08A76` | Errors and a broken rule                         |
 | `chart`   | `#4A7FB8` | `#6FA6DE` | The series color of Progress charts              |
 
-Each accent also has text, tint and edge steps (`accentText`, `accentTint`, `accentEdge`, and the same for `done`). The trading screens have their own `market` palette (bull, bear, a neutral blue and amber), used nowhere else and never meaning done or now.
+Each accent also has text, tint and edge steps (`accentText`, `accentTint`, `accentEdge`, and the same for `done` and `best`). The trading screens have their own `market` palette (bull, bear, a neutral blue and amber), used nowhere else and never meaning done or now.
 
 **Contrast** follows the WCAG 2.2 formula. `src/ui/__tests__/theme.test.ts` checks every text color at 4.5:1 and every mark at 3:1 on each ground it sits on, in both appearances, and a browser test reads the rendered colors.
 
@@ -93,7 +94,7 @@ The day is a picture first and numbers second. `Ring` (`src/ui/ring.tsx`) is dra
 
 - **The day ring** leads Today: 180 pt on a 390 × 844 screen, scaling with it between 140 and 200 pt. Its progress is required Done of required due, from `dayProgress` only. The middle says "4 of 6" in SF Rounded over "to clear the day"; once cleared the ring is full Fern around the seal's tick. A day of only skips says so there, and a day with nothing required has no ring.
 - **The week** is seven rings about 30 pt across under their weekday letters: a cleared day a full Fern ring, a protected day its date ringed on the Fern tint, today its own progress on an Ember track (`accentEdge`, which keeps the Fern fill at 3:1), and every other day its date, faint. Each is a button that opens its day; today's, already open, opens the month in the streak details. Each target is 44 pt, except under 375 pt wide, where the card cannot hold seven such columns and they are at least 36 pt wide.
-- **Under the week**, the run and the best ("12 days in a row · Best 21"), or the next step when no run is going: a broken run is never shown. A tap opens the streak details.
+- **Under the week**, the run and the best ("12 days in a row · Best 21"), or the next step when no run is going: a broken run is never shown. On a Monday or the 1st of a month, after three or more days without a cleared day and with no run going, that line reads "New week, clean page" or "New month, clean page" (`freshStart`, derived and never saved). A tap opens the streak details.
 - The day ring and the run are one VoiceOver element: "4 of 6 done, 2 to clear the day. 12 days in a row, best 21."
 - A ring opens settled and fills on `spring` only when its progress grows after a save. When that save clears the day, the ring closes first, stopping at full without a bounce, and the celebration starts when it says it has closed, not after a set time. Under Reduce Motion both show their final state at once.
 
@@ -122,8 +123,20 @@ Charts are drawn with views (`line-chart.tsx`, `bar-chart.tsx`, `habit-bars.tsx`
 
 - Today opens settled: nothing animates on launch or on changing dates.
 - A check draws its tick only after its save succeeds, so unsaved work never shows as done.
-- The one celebration plays when a save on Today clears the day: the seal closes, the streak rolls up, today's progress moments are listed and about 30 pieces of confetti fall once.
-- A light haptic confirms a saved Done, and the success pattern marks Day Cleared. Haptics stay under Reduce Motion.
+- The one celebration plays when a save on Today clears the day: the seal closes, the streak rolls up, today's progress moments are listed and about 30 pieces of confetti fall once. Its size follows the tier below.
+- A light haptic confirms a saved Done, and the success pattern marks Day Cleared. A milestone has its own: two heavy taps, then success. Haptics stay under Reduce Motion.
+
+## Celebration tiers
+
+The tier is `celebrationTier` (`src/domain/moments.ts`), read from the records each time and never saved, so Undo and edits change it.
+
+| Tier      | When                                                                                                                      | What plays                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clear     | Any other cleared day                                                                                                     | The seal, the streak rolling up, the week, what was achieved, a sparse confetti                                                                                                             |
+| Comeback  | The first cleared day after a day left open past finishing. Protected, Nothing due and unrecorded days are not misses     | The same, with "Back on track" under the heading                                                                                                                                            |
+| Milestone | The Day Clear run reaches a number in `MILESTONES` (3, 7, 14, 30, 66, 100, 200, 365), or a multiple of 100 after the last | The run counting up in gold in the seal's place, on a gold wash, with a gold and Fern burst and its own haptic. Day 66 adds one line: "About how long a new habit takes to run on its own." |
+
+On any tier, a lift best and a best week (this week's cleared days pass each of the four weeks before it) are listed with their symbol on `bestTint`. Reduce Motion shows the final state: no confetti, no count, no roll. The words never mention a broken run, a miss or a loss.
 
 ## Accessibility
 

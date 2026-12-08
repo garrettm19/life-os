@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { demoState } from '../src/domain/demo';
 import type { State } from '../src/domain/model';
 import { newSession } from '../src/domain/trading';
+import { TODAY, almostCleared, runOf } from './support/celebration-state';
 import { STATE_KEY, saved, seed } from './support/storage';
 import { TRADING_ROUTINE, tradingState } from './support/trading-state';
 
@@ -9,33 +9,7 @@ import { TRADING_ROUTINE, tradingState } from './support/trading-state';
 // Monday, November 9, 2026, 9:00. Everything due today is done except the morning walk, so one tap
 // clears the day.
 
-const TODAY = '2026-11-09';
 const NINE = new Date(2026, 10, 9, 9);
-
-function almostCleared(): State {
-  const state = demoState(TODAY);
-  const day = state.days[TODAY];
-  state.days[TODAY] = {
-    ...day,
-    blocks: day.blocks.map((b) =>
-      b.routineId === 'demo-morning'
-        ? b
-        : {
-            ...b,
-            status: 'done',
-            actualAt: new Date(2026, 10, 9, 8).toISOString(),
-            ...(b.bundledSteps && {
-              bundledSteps: b.bundledSteps.map((s) => ({
-                ...s,
-                status: 'done' as const,
-                actualAt: new Date(2026, 10, 9, 8).toISOString(),
-              })),
-            }),
-          },
-    ),
-  };
-  return state;
-}
 
 async function open(page: Page, state: State, reducedMotion: 'reduce' | 'no-preference') {
   await page.emulateMedia({ reducedMotion });
@@ -95,6 +69,139 @@ test('clearing the day on screen celebrates once, with the streak, the week and 
   await page.reload();
   await expect(page.getByTestId('celebration')).toHaveCount(0);
   await expect(page.getByText('Day cleared', { exact: true })).toBeVisible();
+});
+
+/** Ticks the morning walk, which clears the day, and returns the celebration. */
+async function clear(page: Page) {
+  await page.getByRole('button', { name: /^Mark Morning done/ }).click();
+  const party = page.getByTestId('celebration');
+  await expect(party).toBeVisible();
+  return party;
+}
+
+/** Copy never mentions a broken run, a miss or a loss. */
+const BLAME = /miss|broke|lost|lose|fail/i;
+
+test('an ordinary clear stays short: the seal, the run and plain confetti', async ({ page }) => {
+  await open(page, runOf(4), 'no-preference');
+  const party = await clear(page);
+  await expect(party.getByLabel('Streak 5 days')).toBeVisible();
+  await expect(party.getByText('Up from 4', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('confetti')).toHaveCount(1);
+  await expect(page.getByTestId('confetti-burst')).toHaveCount(0);
+  await expect(party.getByTestId('milestone-figure')).toHaveCount(0);
+  await expect(party.getByText('Back on track')).toHaveCount(0);
+});
+
+test('the first clear after a missed day is Back on track, with the full celebration', async ({
+  page,
+}) => {
+  await open(page, runOf(0), 'no-preference');
+  const party = await clear(page);
+  await expect(party.getByRole('heading', { name: 'Day cleared' })).toBeVisible();
+  // Said once.
+  await expect(party.getByText('Back on track', { exact: true })).toHaveCount(1);
+  await expect(party.getByLabel('Streak 1 day')).toBeVisible();
+  await expect(party.getByTestId('week-strip')).toBeVisible();
+  await expect(page.getByTestId('confetti')).toHaveCount(1);
+  await expect(party).not.toContainText(BLAME);
+  await page.screenshot({ path: 'test-results/celebration-comeback.png' });
+});
+
+test('a milestone counts its run up in gold, with a burst', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await open(page, runOf(6), 'no-preference');
+  const party = await clear(page);
+  const figure = party.getByTestId('milestone-figure');
+  await expect(figure).toHaveAttribute('aria-label', 'Streak 7 days');
+  await expect(figure.getByText('7', { exact: true })).toBeVisible();
+  // Gold in the light appearance (the `best` token).
+  await expect(figure.getByText('7', { exact: true })).toHaveCSS('color', 'rgb(127, 95, 0)');
+  await expect(page.getByTestId('confetti-burst')).toHaveCount(1);
+  await expect(page.getByTestId('confetti')).toHaveCount(0);
+  // The run is said once, and the day-66 line only on day 66.
+  await expect(party.getByText('days in a row', { exact: true })).toHaveCount(1);
+  await expect(party.getByText(/new habit/)).toHaveCount(0);
+  await expect(party).not.toContainText(BLAME);
+  await page.screenshot({ path: 'test-results/celebration-milestone.png' });
+});
+
+test('day 66 says how long a habit takes, and Reduce Motion shows the final number', async ({
+  page,
+}) => {
+  await open(page, runOf(65), 'reduce');
+  const party = await clear(page);
+  // No count and no waiting: the figure is already there.
+  await expect(party.getByTestId('milestone-figure')).toContainText('66');
+  await expect(
+    party.getByText('About how long a new habit takes to run on its own.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId('confetti-burst')).toHaveCount(0);
+});
+
+test('a lift best is listed in gold', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  const state = runOf(4);
+  // The demo's latest workout done again today, heavier than anything before.
+  const last = state.workoutSessions
+    .filter((s) => s.exercises.some((e) => e.sets.some((x) => x.load !== null)))
+    .at(-1)!;
+  const at = (hour: number) => new Date(2026, 10, 9, hour).toISOString();
+  state.workoutSessions.push({
+    ...last,
+    id: `session:${TODAY}:heavier`,
+    occurrenceId: `${TODAY}:heavier`,
+    date: TODAY,
+    startedAt: at(7),
+    exercises: last.exercises.map((e) => ({
+      ...e,
+      sets: e.sets.map((x) => ({ ...x, load: x.load === null ? null : x.load + 100 })),
+    })),
+  });
+  await open(page, state, 'reduce');
+  const party = await clear(page);
+  const row = party.getByTestId('achievement-lift').first();
+  await expect(row).toHaveAttribute('aria-label', / lb\. Heaviest yet, up from \d+ lb$/);
+  // The tile wears the `bestTint` token.
+  await expect(row.getByTestId('achievement-tile')).toHaveCSS(
+    'background-color',
+    'rgb(251, 241, 204)',
+  );
+});
+
+test('a Monday after days without a clear opens on a clean page, with no button', async ({
+  page,
+}) => {
+  // The user's own records, so the open yesterday is offered above, with a best run to show: the
+  // words stay all the same.
+  const state: State = { ...runOf(0), source: 'personal' };
+  const yesterday = state.days['2026-11-08'];
+  const copy = (date: string, status: 'planned' | 'done') => ({
+    date,
+    revisions: [],
+    blocks: yesterday.blocks.map((b, i) => ({
+      ...b,
+      id: `${date}:copy:${i}`,
+      status,
+      actualAt: status === 'done' ? new Date(`${date}T08:00:00`).toISOString() : null,
+    })),
+  });
+  // One cleared day, then three left open.
+  state.days['2026-11-05'] = copy('2026-11-05', 'done');
+  for (const date of ['2026-11-06', '2026-11-07']) state.days[date] = copy(date, 'planned');
+  await open(page, state, 'reduce');
+  const hero = page.getByTestId('today-hero');
+  await expect(hero.getByTestId('finish-yesterday')).toBeVisible();
+  // The best run is joined with no-break spaces.
+  await expect(hero.getByText(/New week, clean page\s·\sBest\s1$/)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /to clear the day\. New week, clean page\./ }),
+  ).toBeVisible();
+  await expect(hero.getByRole('button', { name: /clean page/ })).toHaveCount(0);
+  // Clearing the day replaces it with the run.
+  await clear(page);
+  await page.getByRole('button', { name: 'Close the celebration', exact: true }).click();
+  await expect(hero.getByText(/clean page/)).toHaveCount(0);
 });
 
 test('under Reduce Motion the celebration shows its final state with no confetti', async ({
