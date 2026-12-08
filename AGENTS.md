@@ -44,3 +44,14 @@ Life OS is a local-first iPhone app (Expo SDK 57, React Native, strict TypeScrip
 - User-visible changes go under Unreleased in `CHANGELOG.md`.
 - Browser tests wait for a change to be saved before navigating or changing the clock, because the app saves one frame after a tap ([details](docs/TESTING.md#waiting-for-saves)).
 - Claude Code worktrees (`claude -w`) live in `.claude/worktrees/`, which Git, ESLint, Prettier and Jest ignore. Run `npm ci` in a new worktree before any check.
+
+## Review guidelines
+
+For Codex reviews and Claude's `/code-review` ([REVIEW.md](REVIEW.md) points here). Grade every finding:
+
+- **P0:** saved data is lost or corrupted, or a backup or migration can't be read back.
+- **P1:** history is rewritten; Day Cleared or a streak is computed outside `dayOutcome` and `dayProgress`; something private reaches a widget or notification; a state, schema or backup change has no version step and upgrade path; a trading write skips `putTradingSession`; a main screen crashes.
+- **P2:** any other real bug, or a rule in this file broken.
+- **P3:** naming, wording and small cleanups.
+
+Don't flag formatting that Prettier owns. End every review with exactly one line: `VERDICT: CLEAN`, `VERDICT: P2_ONLY`, `VERDICT: P1` or `VERDICT: P0`, for the most severe finding.
