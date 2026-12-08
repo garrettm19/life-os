@@ -74,7 +74,7 @@ A day is **cleared** when at least one required objective is done, every other r
 - **Study streak.** Stricter and separate: a scheduled study day that was skipped or left open ends it. It is judged from the schedule the plan recorded for that date, never from today's settings.
 - **Trading clean-session streak.** Counted from reviewed sessions only, never from profit.
 - **Morning anchor.** One plain checklist routine can carry an "Up by" time. Progress shows how often it was ticked on time over the last seven mornings. The app never tracks or infers sleep.
-- **Celebration.** One short celebration plays when a save on Today clears the day. It says what the run grew from, or Back on track for the first clear after a run ended. There are no points, badges or leaderboards.
+- **Celebration.** One celebration plays when a save on Today clears the day, in one of three sizes read from the records. An ordinary clear is short and says what the run grew from. The first clear after a missed day says Back on track. When the Day Clear run reaches 3, 7, 14, 30, 66, 100, 200 or 365 days, or a later hundred, the number counts up in gold with its own burst and haptic, and day 66 notes that this is about how long a new habit takes to run on its own. A lift best or the best week in four is listed in gold. Nothing about it is saved, and there are no points, badges or leaderboards.
 
 Streaks and progress moments are derived from records on every read, so Undo and edits to past days recalculate them.
 

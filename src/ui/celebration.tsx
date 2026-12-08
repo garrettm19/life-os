@@ -1,4 +1,4 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ColorValue, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -11,9 +11,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { DayProgress } from '../domain/objectives';
-import { Moment, WeekDayMark, growthCaption } from '../domain/moments';
+import { CelebrationTier, Moment, WeekDayMark, growthCaption } from '../domain/moments';
 import { Button } from './components';
-import { feelCleared } from './feel';
+import { feelCleared, feelMilestone } from './feel';
 import { FullScreen } from './full-screen';
 import { drive, motion } from './motion';
 import { Seal } from './seal';
@@ -23,9 +23,11 @@ import { depth, fonts, palette, radius, type, useWash } from './theme';
 
 // The moment a day is cleared on screen: the seal closes, a sparse confetti
 // falls once, the streak rolls up from the run held into the day, the week fills in, and what the
-// records say was achieved fills the lower part. It plays once, only when the day turns cleared on
-// this screen after a save; under Reduce Motion it shows the final state without the confetti, the
-// seal's closing or the roll.
+// records say was achieved fills the lower part. Its size follows `celebrationTier`: a comeback
+// says Back on track, and a milestone replaces the seal with the run counting up in gold inside a
+// gold and Fern burst. It plays once, only when the day turns cleared on this screen after a save;
+// under Reduce Motion it shows the final state without the confetti, the seal's closing, the roll
+// or the count.
 
 const COLORS = [
   palette.done,
@@ -35,6 +37,10 @@ const COLORS = [
   palette.chartAlt,
 ];
 const PIECES = 30;
+const BURST_COLORS = [palette.best, palette.bestEdge, palette.done, palette.doneEdge];
+const BURST_PIECES = 64;
+/** How far down the screen a milestone's burst starts: the middle of its figure. */
+const BURST_FROM = 0.16;
 
 /** Deterministic scatter for the confetti, so the burst looks lively but never random in tests. */
 function piece(i: number) {
@@ -92,17 +98,66 @@ function ConfettiPiece({ i, width, height }: { i: number; width: number; height:
   );
 }
 
-function Confetti() {
+/** A piece of the milestone burst: thrown out from the figure, then falling. */
+function BurstPiece({ i, width, height }: { i: number; width: number; height: number }) {
+  const p = piece(i);
+  // Spread evenly around the circle, each at its own reach.
+  const angle = (i / BURST_PIECES) * 2 * Math.PI + p.x;
+  const reach = width * (0.2 + 0.38 * Math.abs(p.drift / 45));
+  const dx = Math.cos(angle) * reach;
+  const dy = Math.sin(angle) * reach;
+  const t = useSharedValue(0);
+  useEffect(() => {
+    drive(
+      t,
+      withDelay(
+        p.delay / 3,
+        withTiming(1, { duration: p.fall, easing: Easing.out(Easing.quad) }),
+      ) as never,
+    );
+  }, [t, p.delay, p.fall]);
+  const style = useAnimatedStyle(() => {
+    const out = 1 - (1 - t.value) ** 3;
+    return {
+      opacity: t.value < 0.7 ? 1 : (1 - t.value) / 0.3,
+      transform: [
+        { translateX: dx * out },
+        { translateY: dy * out + height * 0.3 * t.value * t.value },
+        { rotate: `${p.spin * t.value}deg` },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          top: height * BURST_FROM,
+          left: width / 2,
+          width: p.w + 1,
+          height: p.h + 1,
+          borderRadius: p.round ? (p.w + 1) / 2 : 2,
+          backgroundColor: BURST_COLORS[i % BURST_COLORS.length],
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+function Confetti({ burst }: { burst: boolean }) {
   const { width, height } = useWindowDimensions();
+  const Piece = burst ? BurstPiece : ConfettiPiece;
   return (
     <View
-      testID="confetti"
+      testID={burst ? 'confetti-burst' : 'confetti'}
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
-      {Array.from({ length: PIECES }, (_, i) => (
-        <ConfettiPiece key={i} i={i} width={width} height={height} />
+      {Array.from({ length: burst ? BURST_PIECES : PIECES }, (_, i) => (
+        <Piece key={i} i={i} width={width} height={height} />
       ))}
     </View>
   );
@@ -146,27 +201,79 @@ function StreakRoll({ from, to, play }: { from: number; to: number; play: boolea
   );
 }
 
+/** How long a milestone's figure takes to count up. */
+const COUNT_MS = 1100;
+
+/**
+ * A milestone's figure: the run counting up to its number in gold, never from 0. It is the hero in
+ * the seal's place, so the run is not repeated in the card under it.
+ */
+function MilestoneFigure({ run, play }: { run: number; play: boolean }) {
+  const [counted, setCounted] = useState(1);
+  useEffect(() => {
+    if (!play) return;
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const t = Math.min(1, (Date.now() - start) / COUNT_MS);
+      setCounted(Math.max(1, Math.round(run * (1 - (1 - t) ** 3))));
+      if (t === 1) clearInterval(timer);
+    }, 32);
+    return () => clearInterval(timer);
+  }, [run, play]);
+  return (
+    <View
+      testID="milestone-figure"
+      accessible
+      accessibilityLabel={`Streak ${run} days`}
+      style={{ alignItems: 'center' }}>
+      <Text
+        maxFontSizeMultiplier={1}
+        style={{
+          ...fonts.figureHeavy,
+          fontSize: 120,
+          lineHeight: 132,
+          color: palette.best,
+        }}>
+        {play ? counted : run}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={{ ...type.heading, ...fonts.bold, color: palette.bestText }}>
+        days in a row
+      </Text>
+    </View>
+  );
+}
+
+/** Said on day 66, the average time a habit takes to run by itself (docs/design/DIRECTION.md). */
+const HABIT_DAY = 66;
+const HABIT_LINE = 'About how long a new habit takes to run on its own.';
+
 type Icon = 'lift' | 'morning' | 'up' | 'down' | 'done';
 
-/** Which symbol and tint a moment wears: Ember for a morning, Fern for a result. */
+/** Which symbol and tint a moment wears: Ember for a morning, gold for a record, else Fern. */
 function momentLook(m: Moment): { icon: Icon; tint: ColorValue; ink: ColorValue } {
   if (m.kind === 'morning')
     return { icon: 'morning', tint: palette.accentTint, ink: palette.accentText };
+  const record = m.kind === 'lift' || m.kind === 'week';
   return {
     icon: m.kind === 'lift' ? 'lift' : m.direction === 'down' ? 'down' : 'up',
-    tint: palette.doneTint,
-    ink: palette.doneText,
+    tint: record ? palette.bestTint : palette.doneTint,
+    ink: record ? palette.bestText : palette.doneText,
   };
 }
 
 /** One line of what the day achieved: a symbol in a tinted tile, the headline and its detail. */
 function Achievement({
+  kind,
   icon,
   tint,
   ink,
   title,
   detail,
 }: {
+  /** What the row reports, for tests: a moment's kind, or a Done. */
+  kind: Moment['kind'] | 'done';
   icon: Icon;
   tint: ColorValue;
   ink: ColorValue;
@@ -175,10 +282,12 @@ function Achievement({
 }) {
   return (
     <View
+      testID={`achievement-${kind}`}
       accessible
       accessibilityLabel={detail ? `${title}. ${detail}` : title}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
       <View
+        testID="achievement-tile"
         style={{
           width: 40,
           height: 40,
@@ -201,6 +310,7 @@ function Achievement({
 const LINES = 4;
 
 export function Celebration({
+  tier,
   progress,
   streak,
   week,
@@ -209,6 +319,8 @@ export function Celebration({
   dateLabel,
   close,
 }: {
+  /** From `celebrationTier`, read from the records. */
+  tier: CelebrationTier;
   progress: DayProgress;
   streak: { before: number; after: number; bestBefore: number };
   week: WeekDayMark[];
@@ -220,27 +332,37 @@ export function Celebration({
   close: () => void;
 }) {
   const reduced = useReducedMotion();
+  const milestone = tier === 'milestone';
   useEffect(() => {
     // A beat after the tap's own light haptic, so the two read as one tap, then the success.
-    const timer = setTimeout(feelCleared, 220);
+    const timer = setTimeout(milestone ? feelMilestone : feelCleared, 220);
     return () => clearTimeout(timer);
-  }, []);
+  }, [milestone]);
   const enter = (delay: number) =>
     reduced ? undefined : FadeInDown.delay(delay).duration(motion.reveal).easing(motion.ease);
   const best = Math.max(streak.after, streak.bestBefore);
   const newBest = streak.after > streak.bestBefore && streak.bestBefore > 0;
-  const growth = growthCaption(streak);
+  // A comeback says Back on track under the heading, so the card does not say it again.
+  const growth = tier === 'comeback' ? null : growthCaption(streak);
   const wash = useWash(
-    (c) => `radial-gradient(circle at 50% 18%, ${c.washMint} 0%, ${c.canvas} 60%)`,
+    (c) =>
+      `radial-gradient(circle at 50% 18%, ${milestone ? c.bestTint : c.washMint} 0%, ${c.canvas} 60%)`,
     'canvas',
   );
   // When the records hold few moments, what was done fills the lower part instead.
   const doneShown = moments.length < 2 ? done.slice(0, Math.max(0, LINES - moments.length)) : [];
   const more = moments.length < 2 ? done.length - doneShown.length : 0;
   const rows = [
-    ...moments.map((m) => ({ key: m.id, ...momentLook(m), title: m.title, detail: m.detail })),
+    ...moments.map((m) => ({
+      key: m.id,
+      kind: m.kind,
+      ...momentLook(m),
+      title: m.title,
+      detail: m.detail,
+    })),
     ...doneShown.map((title, i) => ({
       key: `done:${i}`,
+      kind: 'done' as const,
       icon: 'done' as const,
       tint: palette.doneTint,
       ink: palette.doneText,
@@ -262,7 +384,11 @@ export function Celebration({
           }}>
           <View style={{ gap: 18 }}>
             <View style={{ alignItems: 'center', gap: 10 }}>
-              <Seal play={!reduced} />
+              {milestone ? (
+                <MilestoneFigure run={streak.after} play={!reduced} />
+              ) : (
+                <Seal play={!reduced} />
+              )}
               <Animated.View entering={enter(120)} style={{ alignItems: 'center', gap: 4 }}>
                 <Text
                   accessibilityRole="header"
@@ -270,6 +396,13 @@ export function Celebration({
                   style={{ ...type.hero, textAlign: 'center' }}>
                   Day cleared
                 </Text>
+                {tier === 'comeback' && (
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={{ ...type.sheetTitle, color: palette.doneText, textAlign: 'center' }}>
+                    Back on track
+                  </Text>
+                )}
                 <Text
                   maxFontSizeMultiplier={1.3}
                   style={{
@@ -284,6 +417,13 @@ export function Celebration({
                   </Text>{' '}
                   done · {dateLabel}
                 </Text>
+                {milestone && streak.after === HABIT_DAY && (
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={{ ...type.muted, textAlign: 'center', marginTop: 6 }}>
+                    {HABIT_LINE}
+                  </Text>
+                )}
               </Animated.View>
             </View>
 
@@ -300,20 +440,31 @@ export function Celebration({
                 },
                 depth.card,
               ]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <StreakRoll from={streak.before} to={streak.after} play={!reduced} />
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text maxFontSizeMultiplier={1.3} style={{ ...type.heading, fontSize: 18 }}>
-                    {streak.after === 1 ? 'day in a row' : 'days in a row'}
-                  </Text>
-                  {growth && (
-                    <Text
-                      maxFontSizeMultiplier={1.3}
-                      style={{ ...type.caption, ...fonts.semibold, color: palette.doneText }}>
-                      {growth}
-                    </Text>
-                  )}
-                </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: milestone ? 'center' : undefined,
+                  gap: 10,
+                }}>
+                {/* A milestone's figure above already says the run. */}
+                {!milestone && (
+                  <>
+                    <StreakRoll from={streak.before} to={streak.after} play={!reduced} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text maxFontSizeMultiplier={1.3} style={{ ...type.heading, fontSize: 18 }}>
+                        {streak.after === 1 ? 'day in a row' : 'days in a row'}
+                      </Text>
+                      {growth && (
+                        <Text
+                          maxFontSizeMultiplier={1.3}
+                          style={{ ...type.caption, ...fonts.semibold, color: palette.doneText }}>
+                          {growth}
+                        </Text>
+                      )}
+                    </View>
+                  </>
+                )}
                 <Text
                   maxFontSizeMultiplier={1.3}
                   style={{
@@ -322,7 +473,12 @@ export function Celebration({
                     lineHeight: 20,
                     textAlign: 'right',
                     flexShrink: 1,
-                    color: newBest ? palette.accentText : palette.label2,
+                    // On a milestone a new best is part of its gold.
+                    color: newBest
+                      ? milestone
+                        ? palette.bestText
+                        : palette.accentText
+                      : palette.label2,
                   }}>
                   {newBest ? 'Your best run yet' : 'Best '}
                   {!newBest && <Text style={fonts.figure}>{best}</Text>}
@@ -371,7 +527,7 @@ export function Celebration({
             <Button title="Done" label="Close the celebration" onPress={close} />
           </Animated.View>
         </ScrollView>
-        {!reduced && <Confetti />}
+        {!reduced && <Confetti burst={milestone} />}
       </View>
     </FullScreen>
   );

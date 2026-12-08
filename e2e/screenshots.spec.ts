@@ -1,7 +1,8 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { basicState } from '../src/test-support/basic-state';
+import { runOf } from './support/celebration-state';
 import { denseState } from './support/dense-state';
 import { probeLayout, scaleText, scrollMain, type LayoutIssue } from './support/layout-probe';
 import { seed, writeState } from './support/storage';
@@ -58,7 +59,30 @@ async function tap(page: Page, name: RegExp | string) {
   return true;
 }
 
+/** Each celebration tier, and the run before the tap that gives it. */
+const tiers: [string, number][] = [
+  ['clear', 4],
+  ['comeback', 0],
+  ['milestone', 6],
+  ['milestone-66', 65],
+];
+
 for (const width of widths) {
+  for (const [tier, before] of tiers) {
+    test(`the ${tier} celebration at ${width} pt`, async ({ page }) => {
+      test.skip(!!only && !only.includes('celebration'), 'Not in SCREENSHOT_ONLY.');
+      await page.setViewportSize({ width, height: heights[width] });
+      // Reduce Motion: the final state, with nothing still moving.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await seed(page, runOf(before), { clock: new Date(2026, 10, 9, 9), route: '/' });
+      await page.getByRole('button', { name: /^Mark Morning done/ }).click();
+      await expect(page.getByTestId('celebration')).toBeVisible();
+      const out = path.resolve(dir!, `${width}`);
+      mkdirSync(out, { recursive: true });
+      await page.screenshot({ path: path.join(out, `celebration-${tier}.png`) });
+    });
+  }
+
   test(`screens at ${width} pt`, async ({ page }) => {
     await page.setViewportSize({ width, height: heights[width] });
     await seed(page, denseState(), { clock: new Date(2026, 10, 9, 9) });

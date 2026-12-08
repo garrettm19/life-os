@@ -68,6 +68,14 @@ const light = {
   doneTint: '#E2F3E9',
   doneEdge: '#9ED3B6',
   onDone: '#FFFFFF',
+  /**
+   * Gold: a record or a milestone, and nothing else (a lift best, a best week, a milestone run).
+   * Text-safe in light, as Ember and Fern are; its text step holds on washes.
+   */
+  best: '#7F5F00',
+  bestText: '#735600',
+  bestTint: '#FBF1CC',
+  bestEdge: '#E3C15A',
   /** Errors and a failed rule in the trading review only: never a missed habit. */
   danger: '#B3412E',
   dangerTint: '#FBE5E0',
@@ -135,6 +143,10 @@ const dark: Tokens = {
   doneTint: '#15302A',
   doneEdge: '#2B6B51',
   onDone: '#06201A',
+  best: '#EFC553',
+  bestText: '#F5D273',
+  bestTint: '#2F2710',
+  bestEdge: '#7A6226',
   danger: '#E08A76',
   dangerTint: '#2E1814',
   overlay: '#000000B3',
