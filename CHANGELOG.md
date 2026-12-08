@@ -10,6 +10,7 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 - Progress no longer suggests career or study work for a program whose study and career routines are all paused. In the browser, a Cmd, Ctrl, Shift, Alt or middle click on the Today tab no longer resets the screens of the tab it was clicked in.
 - When more than one workout rotation rests on a day, their rest-day lines sit together on Today.
 - Today shows the day as a ring that fills with each required Done and closes with a tick when the day is cleared, with the last seven days as small rings that each open their day, and the run and best under them. It replaces the headline sentence and the segmented bar; the celebration now plays once the ring has closed.
+- Today's list is calmer. Each row starts with its program's symbol and shows the check, the title and one line; Up next is the largest row and names its workout's target from the last session; done rows are one dimmed line. Skip, and a companion's Move to another day, moved from the row into the panel its chevron opens. Skip is still a VoiceOver action, and what Done, Skip and Undo record is unchanged.
 
 ### Fixed
 

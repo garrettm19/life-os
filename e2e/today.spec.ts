@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import type { State } from '../src/domain/model';
 import { studyState } from '../src/test-support/fixtures';
 import { withDay } from '../src/domain/data';
-import { ensureChecklistDay, setStatus } from '../src/domain/planner';
+import { ensureChecklistDay, generateDay, setStatus } from '../src/domain/planner';
+import { denseState } from './support/dense-state';
 import { saveMoneyReview } from '../src/domain/money';
 import { todayList } from '../src/domain/day-order';
 import { scaleText, scrollMain } from './support/layout-probe';
@@ -158,6 +159,37 @@ test('Up next is the largest row, a done row is one dimmed line in place, and ea
   await expect(
     page.getByRole('button', { name: `Mark ${titles[0]} done`, exact: true }),
   ).toBeVisible();
+  // A long title is cut short rather than taking a second line once done.
+  const long = 'Morning mobility and stretching routine';
+  await page.getByRole('button', { name: `Mark ${long} done`, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Undo ${long}`, exact: true })).toBeVisible();
+  expect((await page.getByTestId(`row:${long}`).boundingBox())!.height).toBeLessThanOrEqual(46);
+});
+
+test("Up next says one thing: its time, or its workout's target from the last session", async ({
+  page,
+}) => {
+  await seed(page, denseState(), { clock: new Date(2026, 10, 9, 9), route: '/' });
+  await expect(
+    page.getByTestId('row:Upper body').getByText('Bench press · 150 lb × 8', { exact: true }),
+  ).toBeVisible();
+
+  // A timed workout first in the order of the day: its time alone, not its exercise count too.
+  const state = studyState();
+  const workout = state.programs.flatMap((p) => p.routines).find((r) => r.title === 'Upper body')!;
+  Object.assign(workout, {
+    checklist: false,
+    // 8 PM, clear of the other timed work.
+    preferredStart: 1200,
+    duration: 30,
+    fixed: false,
+    dayOrder: 0,
+  });
+  state.days[MON] = generateDay(MON, state.settings, state.programs);
+  await open(page, state);
+  const row = page.getByTestId('row:Upper body');
+  await expect(row.getByText(/^8:00–.8:30.PM$/)).toBeVisible();
+  await expect(row.getByText(/exercise/)).toHaveCount(0);
 });
 
 test('after a missed study day the next Done starts a new run, kept on Progress, not Today', async ({

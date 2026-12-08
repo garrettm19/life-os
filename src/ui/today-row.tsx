@@ -43,6 +43,7 @@ function PanelActions({
           title={`Skip ${step.title}`}
           label={`Skip ${step.title}`}
           onPress={() => skipStep(step.id)}
+          start
         />
       ))}
       {canMove && (

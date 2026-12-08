@@ -72,8 +72,7 @@ export function doneAt(actualAt: string | null): string | null {
 
 /**
  * Below 375 pt (a 320 pt phone) the rows give the title more room: the card's side padding narrows,
- * the chevron's 44 pt target reaches back over the gap before it so it takes a 32 pt column, and a
- * done row with nothing at its edge keeps no empty column.
+ * and the chevron's 44 pt target reaches back over the gap before it so it takes a 32 pt column.
  */
 export function useNarrowRows(): boolean {
   return useWindowDimensions().width < 375;
@@ -89,10 +88,13 @@ export function TrailingAction({
   label,
   onPress,
   raised = false,
+  start = false,
 }: {
   title?: string;
   label: string;
   onPress: () => void;
+  /** In a panel: the word starts at the title's edge, not the row's. */
+  start?: boolean;
   /** On the row in progress: drawn as a capsule on its tint. */
   raised?: boolean;
 }) {
@@ -105,7 +107,12 @@ export function TrailingAction({
       aria-disabled={busy}
       disabled={busy}
       onPress={onPress}
-      style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
+      style={{
+        minHeight: 44,
+        minWidth: 44,
+        justifyContent: 'center',
+        alignItems: start ? 'flex-start' : 'flex-end',
+      }}>
       <Text
         style={[
           { ...fonts.medium, fontSize: 15, lineHeight: 20, color: palette.label2 },
@@ -198,7 +205,9 @@ export function ObjectiveRow({
   const [open, setOpen] = useState(false);
   const narrow = useNarrowRows();
   // A short screen (a 375 × 667 phone) gives Up next less air, so three rows still show.
-  const short = useWindowDimensions().height < 700;
+  const { height, fontScale } = useWindowDimensions();
+  const short = height < 700;
+  const largeText = fontScale > 1.3;
   const tap = () => {
     const now = Date.now();
     if (pending || (isSaving() && now - lastTap.current < 5000)) return;
@@ -238,7 +247,7 @@ export function ObjectiveRow({
             {(skip || actions) && (
               // One under another, so a long label wraps inside the row at large text.
               <View style={{ alignItems: 'flex-start' }}>
-                {skip && <TrailingAction label={skipLabel} onPress={skip} />}
+                {skip && <TrailingAction label={skipLabel} onPress={skip} start />}
                 {actions}
               </View>
             )}
@@ -276,10 +285,21 @@ export function ObjectiveRow({
       }}>
       {done ? (
         // Done is one dimmed line: the title, then what was recorded. The Fern check and caption
-        // say it; nothing is crossed out and nothing moves. It wraps rather than cuts.
+        // say it; nothing is crossed out and nothing moves. A long title is cut short to keep the
+        // line, except at large text, where it wraps. A record too long to share the line goes
+        // under it, never cut.
         <View
           style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}>
-          <Text style={{ ...type.small, ...fonts.regular, color: palette.label2, flexShrink: 1 }}>
+          <Text
+            numberOfLines={largeText ? undefined : 1}
+            style={{
+              ...type.small,
+              ...fonts.regular,
+              color: palette.label2,
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: largeText ? 'auto' : 64,
+            }}>
             {title}
           </Text>
           {!!sub && (
@@ -347,9 +367,7 @@ export function ObjectiveRow({
                 narrow={narrow}
               />
             )}
-            {/* Once done, a row with a trailing action keeps its column, so the chevron never
-                moves under a quick second tap. Below 375 pt the title needs that room more. */}
-            {end ?? (done && trailing && !narrow ? <View style={{ width: 44 }} /> : null)}
+            {end}
           </View>
         )}
       </View>

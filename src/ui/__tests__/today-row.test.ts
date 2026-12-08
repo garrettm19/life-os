@@ -5,7 +5,7 @@ import { Block } from '../../domain/model';
 import { makeBlock } from '../../domain/planner';
 import { CheckSquare, Tick } from '../mission';
 import { FoldToggle, InstructionsBody } from '../instructions';
-import { ObjectiveRow } from '../objective-row';
+import { ObjectiveRow, StepRow } from '../objective-row';
 import { RowActions, TodayRow } from '../today-row';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -272,6 +272,23 @@ describe('a row in three columns', () => {
     expect(heading(render(mobility('done'))).props.accessibilityActions).toEqual([
       { name: 'longpress', label: 'Edit Mobility' },
     ]);
+  });
+
+  it('offers Skip as a VoiceOver action on an open bundled step, with no button on it', async () => {
+    const onSkip = jest.fn();
+    const step = (status: Block['status']) =>
+      createElement(StepRow, { title: 'Hips', status, onCheck: () => {}, onSkip });
+    const tree = render(step('planned'));
+    const target = tree.root.findAll((n) => n.props.accessibilityActions !== undefined)[0];
+    expect(target.props.accessibilityActions).toEqual([{ name: 'skip', label: 'Skip Hips' }]);
+    await act(async () =>
+      target.props.onAccessibilityAction({ nativeEvent: { actionName: 'skip' } }),
+    );
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Skip Hips')).toHaveLength(0);
+    expect(
+      render(step('done')).root.findAll((n) => n.props.accessibilityActions !== undefined),
+    ).toHaveLength(0);
   });
 
   it('gives the next thing to do the active check tone, and only that', () => {

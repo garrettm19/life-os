@@ -65,6 +65,12 @@ test('a full study session runs on the clock, survives a reload, and completes o
   // The row is the study objective's one place on Today: no card above the list.
   await expect(row(page)).toHaveCount(1);
   await expect(page.getByTestId('study-card')).toHaveCount(0);
+  // While a timer session is open it ends through the session: the panel offers no Skip.
+  await details(page);
+  await expect(
+    row(page).getByRole('button', { name: 'Set a study reminder', exact: true }),
+  ).toBeVisible();
+  await expect(row(page).getByRole('button', { name: /^Skip / })).toHaveCount(0);
   await row(page).getByRole('button', { name: 'Open timer: Daily study', exact: true }).click();
   await expect(countdown(page)).toHaveText(pausedAt);
   await page.getByRole('button', { name: 'Resume Learn and implement' }).click();
