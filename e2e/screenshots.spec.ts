@@ -83,6 +83,25 @@ for (const width of widths) {
     });
   }
 
+  test(`the clean-page Monday at ${width} pt`, async ({ page }) => {
+    test.skip(!!only && !only.includes('today'), 'Not in SCREENSHOT_ONLY.');
+    await page.setViewportSize({ width, height: heights[width] });
+    // No run going, and nothing cleared since before the weekend.
+    const state = runOf(0);
+    const yesterday = state.days['2026-11-08'];
+    for (const date of ['2026-11-06', '2026-11-07'])
+      state.days[date] = {
+        date,
+        revisions: [],
+        blocks: yesterday.blocks.map((b, i) => ({ ...b, id: `${date}:open:${i}` })),
+      };
+    await seed(page, state, { clock: new Date(2026, 10, 9, 9), route: '/' });
+    await expect(page.getByTestId('today-hero')).toContainText('New week, clean page');
+    const out = path.resolve(dir!, `${width}`);
+    mkdirSync(out, { recursive: true });
+    await page.screenshot({ path: path.join(out, 'today-clean-page.png') });
+  });
+
   test(`screens at ${width} pt`, async ({ page }) => {
     await page.setViewportSize({ width, height: heights[width] });
     await seed(page, denseState(), { clock: new Date(2026, 10, 9, 9) });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { demoState } from '../demo';
 import { Block, Day, State, emptyState, shiftDate } from '../model';
-import { MILESTONES, celebrationTier, dayMoments, isMilestone } from '../moments';
+import { MILESTONES, celebrationTier, dayMoments, freshStart, isMilestone } from '../moments';
 import { dayClearStreak, dayOutcome, protectDay } from '../objectives';
 import { setStatus } from '../planner';
 
@@ -158,6 +158,43 @@ describe('a best week', () => {
   it('is not said when an earlier one of the four was as good', () => {
     const state = weeks([6, 1, 1, 1, 5]);
     for (let i = 0; i < 5; i++) expect(weekAt(state, shiftDate(MONDAYS[4], i))).toEqual([]);
+  });
+});
+
+describe('a fresh start', () => {
+  // TODAY is a Monday; December 1, 2026 is a Tuesday, and February 1, 2027 a Monday.
+  const gap = (days: number, end = TODAY): State =>
+    history(['cleared', ...Array<Kind>(days).fill('open'), 'open'], end);
+
+  it('opens a Monday after three days without a clear, not after two', () => {
+    expect(freshStart(gap(3), TODAY)).toBe('New week, clean page');
+    expect(freshStart(gap(2), TODAY)).toBeNull();
+  });
+
+  it('opens the 1st of a month after three days, and says month when it is also a Monday', () => {
+    expect(freshStart(gap(3, '2026-12-01'), '2026-12-01')).toBe('New month, clean page');
+    expect(freshStart(gap(2, '2026-12-01'), '2026-12-01')).toBeNull();
+    expect(freshStart(gap(3, '2027-02-01'), '2027-02-01')).toBe('New month, clean page');
+  });
+
+  it('says nothing on another day', () => {
+    const tuesday = shiftDate(TODAY, 1);
+    expect(freshStart(gap(3, tuesday), tuesday)).toBeNull();
+  });
+
+  it('never talks over a run that days off are holding, or a cleared today', () => {
+    expect(freshStart(history(['cleared', 'protected', 'free', 'protected', 'open']), TODAY)).toBe(
+      null,
+    );
+    expect(freshStart(history(['cleared', 'open', 'open', 'open', 'cleared']), TODAY)).toBeNull();
+  });
+
+  it('needs records that reach back three days', () => {
+    expect(freshStart({ ...emptyState() }, TODAY)).toBeNull();
+    expect(freshStart(history(['open', 'open', 'open']), TODAY)).toBeNull();
+    expect(freshStart(history(['open', 'open', 'open', 'open']), TODAY)).toBe(
+      'New week, clean page',
+    );
   });
 });
 

@@ -124,7 +124,7 @@ import { TradingRow } from '../ui/trading-card';
 import { TodayFocus } from '../ui/focus-card';
 import { activeFocus } from '../domain/focus';
 import { Celebration } from '../ui/celebration';
-import { celebrationTier, dayMoments, streakStep, weekMarks } from '../domain/moments';
+import { celebrationTier, dayMoments, freshStart, streakStep, weekMarks } from '../domain/moments';
 import { anchorCaption, anchorRoutine } from '../domain/anchor';
 import { MorningCorrection } from '../ui/morning-correction';
 import { DayOrderSheet } from '../ui/day-order-sheet';
@@ -787,6 +787,7 @@ export default function TodayScreen() {
             {isToday ? (
               <TodayHero
                 onWeek={reuseWeek}
+                fresh={freshStart(state, today)}
                 progress={progress}
                 streak={streak}
                 week={week}

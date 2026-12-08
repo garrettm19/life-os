@@ -247,6 +247,26 @@ export function growthCaption(step: { before: number; after: number; bestBefore:
   return step.bestBefore > 0 ? 'Back on track' : 'A new run starts today';
 }
 
+/** Days in a row without a cleared day before a Monday or a 1st is offered as a clean page. */
+const FRESH_AFTER = 3;
+
+/**
+ * The line a new week or month opens with after at least three days without a cleared day, while no
+ * run is going and today is not cleared yet; otherwise null. A held run is never talked over, and
+ * records must reach back those days, so a new install is not greeted with it. Derived, never saved.
+ */
+export function freshStart(state: State, today: string): string | null {
+  const newMonth = today.endsWith('-01');
+  if (!newMonth && dateObject(today).getDay() !== 1) return null;
+  if (dayOutcome(state, today) === 'cleared') return null;
+  if (dayClearStreak(state, today, today).current > 0) return null;
+  for (let ago = 1; ago <= FRESH_AFTER; ago++)
+    if (dayOutcome(state, shiftDate(today, -ago)) === 'cleared') return null;
+  const reach = shiftDate(today, -FRESH_AFTER);
+  if (!Object.keys(state.days).some((d) => d <= reach)) return null;
+  return newMonth ? 'New month, clean page' : 'New week, clean page';
+}
+
 export type WeekDayMark = {
   date: string;
   /** One letter for the weekday: M, T, W… */

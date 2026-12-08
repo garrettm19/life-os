@@ -169,6 +169,31 @@ test('a lift best is listed in gold', async ({ page }) => {
   );
 });
 
+test('a Monday after days without a clear opens on a clean page, with no button', async ({
+  page,
+}) => {
+  const state = runOf(0);
+  // Three days left open before today.
+  const yesterday = state.days['2026-11-08'];
+  for (const date of ['2026-11-06', '2026-11-07'])
+    state.days[date] = {
+      date,
+      revisions: [],
+      blocks: yesterday.blocks.map((b, i) => ({ ...b, id: `${date}:open:${i}` })),
+    };
+  await open(page, state, 'reduce');
+  const hero = page.getByTestId('today-hero');
+  await expect(hero.getByText(/New week, clean page/)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /to clear the day\. New week, clean page\./ }),
+  ).toBeVisible();
+  await expect(hero.getByRole('button', { name: /clean page/ })).toHaveCount(0);
+  // Clearing the day replaces it with the run.
+  await clear(page);
+  await page.getByRole('button', { name: 'Close the celebration', exact: true }).click();
+  await expect(hero.getByText(/clean page/)).toHaveCount(0);
+});
+
 test('under Reduce Motion the celebration shows its final state with no confetti', async ({
   page,
 }) => {

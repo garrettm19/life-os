@@ -33,12 +33,14 @@ export type Lead = {
 /**
  * What the hero says under the week, read from the Day Clear streak and the last seven days (the
  * one rule, `dayOutcome`). With a run going it gives the run. Without one it counts what was
- * cleared or names the next step, never what was missed: a broken run is never shown.
+ * cleared or names the next step, never what was missed: a broken run is never shown. On a new week
+ * or month after days off, `freshStart`'s line takes that place.
  */
 export function heroLead(
   streak: { current: number; best: number },
   week: WeekDayMark[],
   cleared: boolean,
+  fresh: string | null = null,
 ): Lead {
   const best = streak.best > 0 ? streak.best : null;
   if (cleared || streak.current > 0)
@@ -57,11 +59,12 @@ export function heroLead(
     atBest: false,
     // A next step, never "missed": the best run already sits beside it.
     note:
-      recent > 0
+      fresh ??
+      (recent > 0
         ? `${recent} cleared in the last 7 days`
         : best
           ? 'Clear today to start a new run'
-          : 'Clear today to start a run',
+          : 'Clear today to start a run'),
   };
 }
 
@@ -140,6 +143,7 @@ export function TodayHero({
   onOpenStreak,
   onOpenDay,
   finish,
+  fresh,
   onWeek,
 }: {
   progress: DayProgress;
@@ -157,11 +161,13 @@ export function TodayHero({
   onOpenDay: (date: string) => void;
   /** Yesterday can still be finished (`yesterdayOpen`): its line heads the card. */
   finish?: { remaining: number; onOpen: () => void; onDismiss: () => void };
+  /** `freshStart`'s line for today, or null. */
+  fresh?: string | null;
   /** The screen's `useReuseWeek`, passed in so the card renders without a navigator. */
   onWeek?: ReturnType<typeof useReuseWeek>;
 }) {
   const cleared = progress.cleared;
-  const lead = heroLead(streak, week, cleared);
+  const lead = heroLead(streak, week, cleared, fresh);
   const screen = useWindowDimensions();
   const size = dayRingSize(screen.width, screen.height);
   const sunrise = useWash(

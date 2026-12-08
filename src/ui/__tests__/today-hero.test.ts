@@ -76,6 +76,15 @@ describe("Today's run and best", () => {
     expect(leadLabel(lead)).toBe('Clear today to start a new run. Best 9.');
   });
 
+  it('opens a new week or month on its clean page, only when no run is going', () => {
+    const week = marks(['cleared', 'missed', 'cleared', 'missed', 'missed', 'missed', 'open']);
+    const lead = heroLead({ current: 0, best: 9 }, week, false, 'New week, clean page');
+    expect(lead).toMatchObject({ figure: null, best: 9, note: 'New week, clean page' });
+    expect(leadLabel(lead)).toBe('New week, clean page. Best 9.');
+    // A run going is what is said, whatever else is offered.
+    expect(heroLead({ current: 2, best: 9 }, week, false, 'New week, clean page').note).toBeNull();
+  });
+
   it('starts a first run without a zero', () => {
     const lead = heroLead(
       { current: 0, best: 0 },
