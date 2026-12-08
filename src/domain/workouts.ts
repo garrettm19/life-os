@@ -1,4 +1,5 @@
 import { withDay } from './data';
+import { convertWeight } from './measurements';
 import {
   Block,
   LoggedSet,
@@ -304,6 +305,73 @@ export function setsText(sets: LoggedSet[], unit: string): string {
     return load === 0 ? `Bodyweight × ${reps}` : `${load} ${unit} × ${reps}`;
   }
   return `${sets.map((s) => `${s.load ?? 0} × ${s.reps ?? 0}`).join(', ')} ${unit}`;
+}
+
+/** Which kinds of record one set is. */
+export type SetRecord = { heaviest: boolean; oneRepMax: boolean };
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A set that can hold or beat a record: performed, with at least one rep of a real load. */
+const weighted = (set: LoggedSet): set is LoggedSet & { load: number; reps: number } =>
+  set.done && !!set.load && !!set.reps;
+
+/** Epley's estimate of a one-rep max, to the nearest 0.5 of the load's unit. */
+function oneRepMax(load: number, reps: number): number {
+  return Math.round(load * (1 + reps / 30) * 2) / 2;
+}
+
+type Best = { load: number; oneRepMax: number };
+
+/**
+ * The best load and estimated one-rep max of an exercise in the sessions finished before this one,
+ * in this session's unit; null when there is nothing to beat. An unfinished session never counts.
+ */
+function bestBefore(state: State, session: WorkoutSession, exercise: SessionExercise): Best | null {
+  const found: Best[] = [];
+  for (const s of state.workoutSessions) {
+    if (s.status !== 'completed' || s.id === session.id || s.date > session.date) continue;
+    if (s.date === session.date && session.finishedAt && s.finishedAt! >= session.finishedAt)
+      continue;
+    for (const e of s.exercises) {
+      if (e.kind === 'time') continue;
+      if (e.exerciseId !== exercise.exerciseId && !sameName(e.name, exercise.name)) continue;
+      for (const set of e.sets.filter(weighted)) {
+        const load = convertWeight(set.load, e.unit, exercise.unit);
+        found.push({ load, oneRepMax: oneRepMax(load, set.reps) });
+      }
+    }
+  }
+  return found.length
+    ? {
+        load: Math.max(...found.map((b) => b.load)),
+        oneRepMax: Math.max(...found.map((b) => b.oneRepMax)),
+      }
+    : null;
+}
+
+/**
+ * Whether a completed set beats the best before it for that exercise, across finished sessions:
+ * the heaviest load, and the best estimated one-rep max. A tie is not a record, a bodyweight set
+ * (load 0) never counts, and the first session of an exercise has nothing to beat. Loads logged in
+ * the other unit are converted first.
+ */
+export function setRecord(
+  state: State,
+  sessionId: string,
+  exerciseName: string,
+  set: LoggedSet,
+): SetRecord {
+  const none = { heaviest: false, oneRepMax: false };
+  const session = state.workoutSessions.find((s) => s.id === sessionId);
+  const exercise = session?.exercises.find((e) => sameName(e.name, exerciseName));
+  if (!session || !exercise || exercise.kind === 'time' || !weighted(set)) return none;
+  const best = bestBefore(state, session, exercise);
+  if (!best) return none;
+  return {
+    heaviest: set.load > best.load,
+    oneRepMax: oneRepMax(set.load, set.reps) > best.oneRepMax,
+  };
 }
 
 /** Sessions completed in a date range (inclusive), by date. */
