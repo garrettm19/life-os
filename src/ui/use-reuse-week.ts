@@ -1,14 +1,7 @@
 import { router, useNavigation } from 'expo-router';
+import { type Click, isModifiedClick } from './modified-click';
 
-type Press = {
-  preventDefault(): void;
-  // Set by a browser click; absent on the phone.
-  button?: number;
-  metaKey?: boolean;
-  ctrlKey?: boolean;
-  shiftKey?: boolean;
-  altKey?: boolean;
-};
+type Press = Click & { preventDefault(): void };
 
 /**
  * The press handler of a link to Week. The first visit follows the link, so Week opens on top of
@@ -18,8 +11,7 @@ type Press = {
 export function useReuseWeek() {
   const navigation = useNavigation();
   return (event: Press) => {
-    // A modified click opens a new browser tab and belongs to the browser.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+    if (isModifiedClick(event)) return;
     if (!navigation.getState()?.routes.some((route) => route.name === 'week')) return;
     event.preventDefault();
     router.dismissTo('/week');

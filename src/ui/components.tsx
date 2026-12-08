@@ -33,6 +33,7 @@ import { sessionStore } from '../data/timer-store';
 import { displayTime, localDate, readTime } from '../domain/model';
 import { startTracking } from '../domain/start-tracking';
 import { announce, useAnnouncement } from './announce';
+import { type Click, isModifiedClick } from './modified-click';
 import { drive, fadeUp, motion, PressableScale } from './motion';
 import { Tick } from './mission';
 import { BackIcon, Glyph, SettingsIcon, TabIcon } from './settings-icon';
@@ -510,7 +511,9 @@ export function NavTabs() {
                 asChild
                 // Week and a day opened from it sit on top of Today. From a dated Today the link
                 // below would match the screen it is on, so clear back to the first screen first.
-                onPress={() => {
+                onPress={(event) => {
+                  // A modified click opens Today elsewhere: this tab keeps its screens.
+                  if (isModifiedClick(event as Click)) return;
                   if (l.href === '/' && router.canDismiss()) router.dismissAll();
                 }}
                 accessibilityLabel={l.title}

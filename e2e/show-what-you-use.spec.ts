@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { demoState } from '../src/domain/demo';
 import { startFocus } from '../src/domain/focus';
 import { Program, Routine, State, emptyState } from '../src/domain/model';
@@ -99,6 +99,41 @@ test('reopening Week from a day opened out of it keeps one Week', async ({ page 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('link', { name: 'This week', exact: true })).toBeVisible();
   await expect(week).toHaveCount(0);
+});
+
+/** Ctrl-clicks the Today tab and waits for the browser to open it, then closes that new tab. */
+async function ctrlClickToday(page: Page) {
+  const opened = page.context().waitForEvent('page');
+  await page
+    .getByTestId('tab-bar')
+    .getByRole('link', { name: 'Today', exact: true })
+    .click({ modifiers: ['Control'] });
+  await (await opened).close();
+}
+
+test('Ctrl-clicking Today from Week leaves Week and Back in the original tab', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  const week = page.getByRole('heading', { name: 'This week', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(week).toBeVisible();
+  await ctrlClickToday(page);
+  await expect(week).toBeVisible();
+  await expect(back).toBeVisible();
+});
+
+// A day opened from Week sits on top of it in the same page, so there is a stack to lose.
+test('Ctrl-clicking Today keeps a day opened from Week in the original tab', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/week' });
+  const week = page.getByRole('heading', { name: 'This week', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await page.getByRole('link', { name: /^Wed, Nov 11.*Open day$/ }).click();
+  await expect(week).toHaveCount(0);
+  await ctrlClickToday(page);
+  await expect(page).toHaveURL(/date=2026-11-11/);
+  await expect(week).toHaveCount(0);
+  await back.click();
+  await expect(week).toBeVisible();
 });
 
 test('a day opened from Week has a Back control that returns to Week', async ({ page }) => {
