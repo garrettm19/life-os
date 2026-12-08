@@ -101,13 +101,13 @@ test('reopening Week from a day opened out of it keeps one Week', async ({ page 
   await expect(week).toHaveCount(0);
 });
 
-/** Ctrl-clicks the Today tab and waits for the browser to open it, then closes that new tab. */
+/** Ctrl-clicks (Cmd on macOS) the Today tab, waits for the new tab to open, then closes it. */
 async function ctrlClickToday(page: Page) {
   const opened = page.context().waitForEvent('page');
   await page
     .getByTestId('tab-bar')
     .getByRole('link', { name: 'Today', exact: true })
-    .click({ modifiers: ['Control'] });
+    .click({ modifiers: ['ControlOrMeta'] });
   await (await opened).close();
 }
 
