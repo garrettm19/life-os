@@ -158,6 +158,26 @@ describe('liveRecord', () => {
     // A set not done yet is no bar to beat.
     expect(kind([set(200, 8, false), set(190, 8)], 1)).toBe('heaviest');
   });
+
+  it('counts the sets of another workout left unfinished the same day', () => {
+    const left = {
+      ...session('2026-11-09', [set(200, 8), set(250, 8, false)], { status: 'active' }),
+      id: 'session:left',
+      occurrenceId: 'left',
+    };
+    const after = (logged: LoggedSet) => {
+      const state = now([logged]);
+      const both = { ...state, workoutSessions: [...state.workoutSessions, left] };
+      return liveRecord(both, NOW, 'upper-a', 0);
+    };
+    expect(after(set(190, 8))).toBeNull();
+    expect(after(set(205, 8))).toBe('heaviest');
+    // Another day's unfinished workout is still no bar.
+    const old = { ...left, date: '2026-11-08' };
+    const state = now([set(190, 8)]);
+    const both = { ...state, workoutSessions: [...state.workoutSessions, old] };
+    expect(liveRecord(both, NOW, 'upper-a', 0)).toBe('heaviest');
+  });
 });
 
 describe('an exercise planned twice in one workout', () => {

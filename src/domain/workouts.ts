@@ -415,9 +415,9 @@ export type RecordKind = keyof SetRecord;
 
 /**
  * The record a set just logged in this session is, if any: it must beat the finished sessions
- * (`setRecord`) and every other set of that exercise already done here, so repeating a record set is
- * not a second record. A set that is both is the heaviest. The exercise is found by its ID, since a
- * plan may name one twice.
+ * (`setRecord`) and every other set of that lift already done that day, in this workout or another,
+ * so repeating a record set is not a second record. A set that is both is the heaviest. The exercise
+ * is found by its ID, since a plan may name one twice.
  */
 export function liveRecord(
   state: State,
@@ -433,14 +433,9 @@ export function liveRecord(
   if (!record.heaviest && !record.oneRepMax) return null;
   // A record set is weighted, or `recordFor` would have refused it.
   const { load, reps } = set as { load: number; reps: number };
-  const others = session.exercises
-    .filter((e) => e.kind !== 'time' && sameName(e.name, exercise.name))
-    .flatMap((e) =>
-      e.sets
-        .filter((s) => s !== set)
-        .filter(weighted)
-        .map((s) => ({ load: exactWeight(s.load, e.unit, exercise.unit), reps: s.reps })),
-    );
+  // The whole day's sets: a workout left unfinished this morning was still lifted.
+  const sameDay = state.workoutSessions.filter((s) => s.date === session.date);
+  const others = liftSets(sameDay, exercise).filter((o) => o.set !== set);
   if (record.heaviest && others.every((o) => load > o.load)) return 'heaviest';
   const estimate = oneRepMax(load, reps);
   if (record.oneRepMax && others.every((o) => estimate > oneRepMax(o.load, o.reps)))
