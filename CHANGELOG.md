@@ -9,6 +9,7 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 - Three tabs: Today, Programs and Progress. Week opens from a "This week" link on Today's summary card. Study, trading, money, weight, timed blocks, circuits and career show only while an active routine uses them, and return when one is added; nothing saved changes.
 - Progress no longer suggests career or study work for a program whose study and career routines are all paused. In the browser, a Cmd, Ctrl, Shift, Alt or middle click on the Today tab no longer resets the screens of the tab it was clicked in.
 - When more than one workout rotation rests on a day, their rest-day lines sit together on Today.
+- Today shows the day as a ring that fills with each required Done and closes with a tick when the day is cleared, with the last seven days as small rings that each open their day, and the run and best under them. It replaces the headline sentence and the segmented bar; the celebration now plays once the ring has closed.
 
 ### Added
 

@@ -9,17 +9,17 @@ import { palette } from '../theme';
 
 const mockMotion = { reduced: false, springs: [] as [number, unknown][] };
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'));
+jest.mock('react-native-worklets', () =>
+  jest.requireActual('react-native-worklets/lib/module/mock'),
+);
 jest.mock('react-native-reanimated', () => ({
-  ...require('react-native-reanimated/mock'),
+  ...jest.requireActual<object>('react-native-reanimated/mock'),
   useReducedMotion: () => mockMotion.reduced,
   withSpring: (to: number, config: unknown) => {
     mockMotion.springs.push([to, config]);
     return to;
   },
 }));
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 beforeEach(() => {
   mockMotion.reduced = false;

@@ -32,7 +32,7 @@ test('Today asks for a first backup once a week is recorded, and one tap exports
   await page.goto('/settings');
   await expect(page.getByText('Last backup: Today', { exact: true })).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /^Today's objectives/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^\d+ of \d+ done, / })).toBeVisible();
   await expect(page.getByText(REMINDER)).toHaveCount(0);
 });
 

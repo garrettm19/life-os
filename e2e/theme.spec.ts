@@ -33,6 +33,7 @@ const dark = {
   checkEdge: '#7E766D',
   accent: '#FF9A57',
   accentText: '#FFA86E',
+  accentEdge: '#6A4126',
   done: '#5FD3A6',
 };
 const light: typeof dark = {
@@ -45,6 +46,7 @@ const light: typeof dark = {
   checkEdge: '#8C847B',
   accent: '#AE4E18',
   accentText: '#994515',
+  accentEdge: '#EDB892',
   done: '#1C7A50',
 };
 const palette = dark;
@@ -231,15 +233,16 @@ test('an untouched day shows no Fern, and Ember only on the next thing to do and
 }) => {
   await seed(page, studyState(), { clock: new Date(2026, 10, 9, 9), route: '/' });
   await expect(page.getByTestId('today-list')).toBeVisible();
-  // An untouched day says its count once: no goal line repeating it.
-  await expect(page.getByText(/to clear the day/)).toHaveCount(0);
+  // The count is said once, in the day ring: no goal line repeating it.
+  await expect(page.getByText(/to clear the day/)).toHaveCount(1);
   // The list has no primary button: Fern arrives only with done work.
   expect(await colorOnScreen(page, palette.done)).toEqual([]);
-  // Ember marks now: the first open objective's check, and today in the hero card's chain (its
-  // ring and its letter).
-  const chain = (names: string[]) => names.map((n) => (n.startsWith('Last 7 days') ? 'chain' : n));
-  expect(chain(await colorOnScreen(page, palette.accent))).toEqual(['chain', 'Start Upper body']);
-  expect(chain(await colorOnScreen(page, palette.accentText))).toEqual(['chain', 'tab:Today']);
+  // Ember marks now: the first open objective's check, and today among the week's rings (its
+  // track, in the Ember edge step, and its letter).
+  const today = 'Mon, Nov 9, today, in progress. Open the month.';
+  expect(await colorOnScreen(page, palette.accent)).toEqual(['Start Upper body']);
+  expect(await colorOnScreen(page, palette.accentEdge)).toContain(today);
+  expect(await colorOnScreen(page, palette.accentText)).toEqual([today, 'tab:Today']);
   // Ticking an objective is what brings Fern in.
   await page.getByRole('button', { name: 'Mark Job search done', exact: true }).click();
   await expect
@@ -247,8 +250,11 @@ test('an untouched day shows no Fern, and Ember only on the next thing to do and
       (await colorOnScreen(page, palette.done)).some((n) => n.includes('Job search')),
     )
     .toBe(true);
-  // From the first Done, the goal line counts down in plain text until the day is cleared.
-  await expect(page.getByText(/to clear the day|to go$/)).toHaveCSS('color', rgb(palette.label));
+  // From the first Done, the day ring fills in Fern and its words stay in plain text.
+  await expect
+    .poll(async () => await page.getByTestId('day-ring').getByTestId('ring-arc').count())
+    .toBe(2);
+  await expect(page.getByText('to clear the day')).toHaveCSS('color', rgb(palette.label2));
 });
 
 test("Today's trading row says its status in the market's amber, never Ember", async ({ page }) => {
@@ -281,10 +287,11 @@ test('the open check outline and the tab bar use tokens', async ({ page }) => {
   await expect(page.locator('body')).toHaveCSS('background-color', rgb(palette.canvas));
 });
 
-test("Today's compact count draws its total in label3: at 20 pt the placeholder tone is too faint", async ({
+test("a day's compact count draws its total in label3: at 20 pt the placeholder tone is too faint", async ({
   page,
 }) => {
-  await seed(page, studyState(), { clock: new Date(2026, 10, 9, 9), route: '/' });
+  // Today counts in its ring; another day keeps the compact count.
+  await seed(page, studyState(), { clock: new Date(2026, 10, 9, 9), route: '/?date=2026-11-10' });
   const total = page.getByText(/^\/\d+$/).first();
   await expect(total).toBeVisible();
   await expect(total).toHaveCSS('font-size', '20px');
