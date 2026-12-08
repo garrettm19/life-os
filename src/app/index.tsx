@@ -1025,7 +1025,7 @@ export default function TodayScreen() {
             </Text>
           </TodaySection>
         )}
-      {ready && isToday && <HousekeepingLine now={now} />}{' '}
+      {ready && isToday && <HousekeepingLine now={now} />}
       {/* The list comes first; everything else waits here, one tap away. */}
       {/* Only on an empty device does the welcome card stand alone: with saved days but no
           program, other days, the log and Add block stay one tap away. */}

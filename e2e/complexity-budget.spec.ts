@@ -28,16 +28,19 @@ test.beforeEach(async ({ page }) => {
 const sections = (page: Page) => page.getByTestId('today-section');
 
 /**
- * The text of every block in Today's main column that lacks the section marker. A block without it
- * would not be counted, so there must be none.
+ * The text of everything in Today's main column that lacks the section marker. A block without it
+ * would not be counted, so there must be none. Loose text is listed too: native refuses it there.
  */
 function unmarked(page: Page): Promise<string[]> {
   return sections(page)
     .first()
     .evaluate((first) =>
-      Array.from(first.parentElement!.children)
-        .filter((el) => el.getAttribute('data-testid') !== 'today-section')
-        .map((el) => el.textContent ?? ''),
+      Array.from(first.parentElement!.childNodes)
+        .filter(
+          (node) =>
+            !(node instanceof Element && node.getAttribute('data-testid') === 'today-section'),
+        )
+        .map((node) => node.textContent ?? ''),
     );
 }
 
