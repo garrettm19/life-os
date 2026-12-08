@@ -7,7 +7,11 @@ import { motion } from '../motion';
 import { Ring, clampProgress, ringArcs } from '../ring';
 import { palette } from '../theme';
 
-const mockMotion = { reduced: false, springs: [] as [number, unknown][] };
+const mockMotion = {
+  reduced: false,
+  springs: [] as [number, unknown][],
+  ends: [] as (((finished: boolean) => void) | undefined)[],
+};
 
 jest.mock('react-native-worklets', () =>
   jest.requireActual('react-native-worklets/lib/module/mock'),
@@ -15,8 +19,9 @@ jest.mock('react-native-worklets', () =>
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<object>('react-native-reanimated/mock'),
   useReducedMotion: () => mockMotion.reduced,
-  withSpring: (to: number, config: unknown) => {
+  withSpring: (to: number, config: unknown, end?: (finished: boolean) => void) => {
     mockMotion.springs.push([to, config]);
+    mockMotion.ends.push(end);
     return to;
   },
 }));
@@ -24,6 +29,7 @@ jest.mock('react-native-reanimated', () => ({
 beforeEach(() => {
   mockMotion.reduced = false;
   mockMotion.springs = [];
+  mockMotion.ends = [];
 });
 
 describe('ringArcs', () => {
@@ -111,6 +117,37 @@ describe('Ring', () => {
     expect(mockMotion.springs).toEqual([[0.75, motion.spring]]);
     act(() => tree.update(ring(0.25)));
     expect(mockMotion.springs).toHaveLength(1);
+  });
+
+  /** Ends the last spring, and lets the call back to React arrive. */
+  const end = (finished: boolean) => act(async () => mockMotion.ends.at(-1)!(finished));
+
+  it('says it has closed only when the spring that closes it finishes', async () => {
+    const onClosed = jest.fn();
+    const tree = render(0.5, { onClosed });
+    act(() => tree.update(ring(1, { onClosed })));
+    // Clamped, so the spring ends as the arc first reaches full instead of swinging on.
+    expect(mockMotion.springs).toEqual([[1, { ...motion.spring, overshootClamping: true }]]);
+    expect(onClosed).not.toHaveBeenCalled();
+    await end(true);
+    expect(onClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls the newest onClosed, and none for a spring cut short or a ring still open', async () => {
+    const first = jest.fn();
+    const latest = jest.fn();
+    const tree = render(0.25, { onClosed: first });
+    act(() => tree.update(ring(0.75, { onClosed: first })));
+    expect(mockMotion.ends).toEqual([undefined]);
+    act(() => tree.update(ring(1, { onClosed: first })));
+    // A render during the spring does not start it again.
+    act(() => tree.update(ring(1, { onClosed: latest })));
+    expect(mockMotion.springs).toHaveLength(2);
+    await end(false);
+    expect(latest).not.toHaveBeenCalled();
+    await end(true);
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
   });
 
   it('shows the final state at once under Reduce Motion', () => {

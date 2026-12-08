@@ -1,4 +1,4 @@
-import { ComponentProps, ReactNode, useEffect, useRef } from 'react';
+import { ComponentProps, ReactNode, useCallback, useEffect, useRef } from 'react';
 import { AccessibilityRole, ColorValue, View, ViewStyle } from 'react-native';
 import Animated, {
   SharedValue,
@@ -7,6 +7,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { drive, motion } from './motion';
 import { palette } from './theme';
 
@@ -158,7 +159,8 @@ function Filled(props: Drawn) {
 /**
  * A progress ring. It opens settled, fills on `motion.spring` when `progress` grows, and shows the
  * new state at once when it shrinks or under Reduce Motion. With an `accessibilityLabel` it is one
- * element read by that label; without one it is decoration.
+ * element read by that label; without one it is decoration. `onClosed` is called when a fill that
+ * closes the ring has been drawn to the end, so never under Reduce Motion, where nothing moves.
  */
 export function Ring({
   progress,
@@ -169,6 +171,7 @@ export function Ring({
   accessibilityLabel,
   accessibilityRole = 'image',
   testID,
+  onClosed,
   children,
 }: {
   /** From 0 to 1. */
@@ -181,6 +184,7 @@ export function Ring({
   accessibilityLabel?: string;
   accessibilityRole?: AccessibilityRole;
   testID?: string;
+  onClosed?: () => void;
   /** Drawn in the middle of the ring. */
   children?: ReactNode;
 }) {
@@ -188,11 +192,28 @@ export function Ring({
   const reduced = useReducedMotion();
   const shown = useSharedValue(to);
   const last = useRef(to);
+  // Held in a ref, so a new callback never restarts the spring.
+  const closed = useRef(onClosed);
+  useEffect(() => {
+    closed.current = onClosed;
+  });
+  const tellClosed = useCallback(() => closed.current?.(), []);
   useEffect(() => {
     const grew = to > last.current;
     last.current = to;
-    drive(shown, grew && !reduced ? (withSpring(to, motion.spring) as never) : to);
-  }, [to, reduced, shown]);
+    if (!grew || reduced) drive(shown, to);
+    else if (to < 1) drive(shown, withSpring(to, motion.spring) as never);
+    else
+      drive(
+        shown,
+        // The arc is held to the circle, so an unclamped spring would only swing back open after
+        // reaching full, and report its end seconds later.
+        withSpring(to, { ...motion.spring, overshootClamping: true }, (finished) => {
+          'worklet';
+          if (finished) scheduleOnRN(tellClosed);
+        }) as never,
+      );
+  }, [to, reduced, shown, tellClosed]);
   const labelled = accessibilityLabel !== undefined;
   return (
     <View

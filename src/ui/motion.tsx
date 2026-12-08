@@ -27,8 +27,6 @@ export const motion = {
   stagger: 45,
   /** The Day Cleared panel settling. */
   reveal: 520,
-  /** The day ring closing on `spring`, before the celebration covers it. */
-  ringClose: 600,
 };
 
 export const fadeUp = FadeInUp.duration(motion.enter).easing(motion.ease);

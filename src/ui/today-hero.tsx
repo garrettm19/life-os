@@ -136,6 +136,7 @@ export function TodayHero({
   outcome,
   protection,
   celebrate,
+  onRingClosed,
   onOpenStreak,
   onOpenDay,
   finish,
@@ -149,6 +150,8 @@ export function TodayHero({
   protection?: DayProtection;
   /** The day was just cleared on this screen: the headline rises in once. */
   celebrate: boolean;
+  /** The day ring has finished closing on screen (not called under Reduce Motion). */
+  onRingClosed?: () => void;
   onOpenStreak: () => void;
   /** An earlier day's ring was tapped. */
   onOpenDay: (date: string) => void;
@@ -227,6 +230,7 @@ export function TodayHero({
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Ring
             testID="day-ring"
+            onClosed={onRingClosed}
             progress={progress.total > 0 ? progress.done / progress.total : 0}
             size={size}
             width={Math.round(size * 0.1)}
