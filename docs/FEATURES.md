@@ -45,8 +45,8 @@ A record and the Done it earns are saved together, so neither exists without the
 ## Workout targets, records and summary
 
 - **Target.** Each exercise with an earlier session shows "Last … · Try …" for the next open set: what that set was last time, and what it suggests now (`setSuggestion`, what one tap logs). Today's row for the workout shows the first exercise's target ("Bench press: try 185 × 8") until a set is logged.
-- **Records** (`setRecord` in `src/domain/workouts.ts`). A set is a record when it beats every finished session before it, in load or in estimated one-rep max (Epley: load × (1 + reps / 30), to the nearest 0.5). A tie is not a record, bodyweight sets never count, an exercise's first session has nothing to beat, and loads in the other unit are converted first. In the sheet it must also beat the sets already done that day. It shows on the set once its save succeeds.
-- **Summary.** Finishing shows the sets done, the records, the total volume (load × reps) with the change from the last finished session of the same workout, and the first exercise's target for next time. Nothing about records or the summary is saved: all are read from the sessions.
+- **Records** (`setRecord` in `src/domain/workouts.ts`). A set is a record when it beats every finished session before it, in load or in estimated one-rep max (Epley: load × (1 + reps / 30), to the nearest 0.5). A tie is not a record, bodyweight sets never count, an exercise's first session has nothing to beat, and loads in the other unit are converted first, without rounding. In the sheet it must also beat the sets already done that day, in this workout or another. It shows on the set once its save succeeds. The celebration's lift best compares loads the same way, against earlier days.
+- **Summary.** Finishing shows the sets done, the records, the total volume (load × reps) with the change from the last finished session of the same workout, and the target for next time of the plan's first exercise. Nothing about records or the summary is saved: all are read from the sessions.
 
 ## Scheduling
 
