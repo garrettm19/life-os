@@ -4,6 +4,7 @@ import type { State } from '../src/domain/model';
 import { editBlock, makeBlock } from '../src/domain/planner';
 import { DENSE_TODAY, denseState } from './support/dense-state';
 import { seed } from './support/storage';
+import { openMore } from './support/today';
 
 // The complexity budget (docs/DESIGN_SYSTEM.md): limits that keep the app calm. A change that hits
 // one folds or removes something; it does not raise the number.
@@ -26,23 +27,25 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const sections = (page: Page) => page.getByTestId('today-section');
+/** Today's main column: the scroll view's content, which holds every top-level block. */
+const column = (page: Page) => page.getByTestId('today-column').locator(':scope > div');
+
+/** The column's own sections. One nested inside another (the Tomorrow preview) is not counted. */
+const sections = (page: Page) => column(page).locator(':scope > [data-testid="today-section"]');
 
 /**
  * The text of everything in Today's main column that lacks the section marker. A block without it
  * would not be counted, so there must be none. Loose text is listed too: native refuses it there.
  */
 function unmarked(page: Page): Promise<string[]> {
-  return sections(page)
-    .first()
-    .evaluate((first) =>
-      Array.from(first.parentElement!.childNodes)
-        .filter(
-          (node) =>
-            !(node instanceof Element && node.getAttribute('data-testid') === 'today-section'),
-        )
-        .map((node) => node.textContent ?? ''),
-    );
+  return column(page).evaluate((main) =>
+    Array.from(main.childNodes)
+      .filter(
+        (node) =>
+          !(node instanceof Element && node.getAttribute('data-testid') === 'today-section'),
+      )
+      .map((node) => node.textContent ?? ''),
+  );
 }
 
 /** Waits for Today's last block, so everything above it has been drawn. */
@@ -79,6 +82,36 @@ test('blocks added by hand are counted as sections too', async ({ page }) => {
     );
   expect(await unmarked(page)).toEqual([]);
   expect(await sections(page).count()).toBeLessThanOrEqual(TODAY_SECTION_BUDGET);
+});
+
+test('a wrapped section does not hide unmarked blocks elsewhere in the column', async ({
+  page,
+}) => {
+  await openToday(page, denseState());
+  // Stands in for a change that wraps the hero and adds a block without the marker.
+  await sections(page)
+    .first()
+    .evaluate((hero) => {
+      const column = hero.parentElement!;
+      const wrapper = document.createElement('div');
+      column.replaceChild(wrapper, hero);
+      wrapper.appendChild(hero);
+      const stray = document.createElement('div');
+      stray.textContent = 'Stray block';
+      column.appendChild(stray);
+    });
+  const found = await unmarked(page);
+  expect(found).toHaveLength(2);
+  expect(found).toContain('Stray block');
+});
+
+test('sections nested inside a section are not counted again', async ({ page }) => {
+  await openToday(page, denseState());
+  const closed = await sections(page).count();
+  await openMore(page);
+  // The Tomorrow preview is marked too, but it sits inside More, not in the column.
+  await expect(page.getByRole('button', { name: /^Tomorrow, / })).toBeVisible();
+  expect(await sections(page).count()).toBe(closed);
 });
 
 test('the welcome card on an empty device is a counted section', async ({ page }) => {

@@ -726,6 +726,7 @@ export default function TodayScreen() {
       title={!ready ? 'Today' : isToday ? greeting(now) : displayDate(date)}
       titleLabel={!ready ? undefined : isToday ? `Today, ${longDate}` : longDate}
       wash={ready && isToday ? sunrise : undefined}
+      testID="today-column"
       fit
       // A day opened from Week sits on top of it: Back returns there. Only once loaded, so the
       // static web render matches.
