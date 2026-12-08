@@ -5,6 +5,7 @@ import { focusEvidence } from '../focus-evidence';
 import { newCircuit } from '../intervals';
 import { generateDay } from '../planner';
 import { Program, Routine, State, emptyState } from '../model';
+import { rangeWindow, studyDays } from '../progress';
 import { defaultTradingProfile } from '../trading';
 
 const NOW = new Date(2026, 10, 9, 12).toISOString();
@@ -290,6 +291,47 @@ describe('areasInUse', () => {
       expect(ids(both(false, true))).toEqual(['apply']);
       expect(ids(both(false, false))).toEqual([]);
     });
+  });
+
+  it('reads the Study tile streak from an active routine, not a paused one before it', () => {
+    const study = {
+      stages: [],
+      at: null,
+      trackFrom: '2026-11-02',
+      reminders: { start: false, evening: null, stageEnd: false },
+    };
+    const state = emptyState();
+    state.programs = [
+      {
+        id: 'learn',
+        title: 'Learn',
+        group: 'Daily',
+        goalIds: [],
+        routines: [routine('old', { study, enabled: false }), routine('new', { study })],
+      },
+    ];
+    state.days['2026-11-06'] = {
+      date: '2026-11-06',
+      blocks: [
+        {
+          id: '2026-11-06:new',
+          title: 'new',
+          start: null,
+          duration: null,
+          fixed: false,
+          routineId: 'new',
+          programId: 'learn',
+          status: 'done',
+          actualAt: NOW,
+          steps: [],
+          reason: null,
+        },
+      ],
+      revisions: [],
+    };
+    const days = studyDays(state, rangeWindow('4w', '2026-11-07'));
+    expect(days.streak).toEqual(days.calendars.get('new')!.streak);
+    expect(days.streak).not.toEqual(days.calendars.get('old')!.streak);
   });
 
   it('keeps trading on in the demo while its routine is paused', () => {
