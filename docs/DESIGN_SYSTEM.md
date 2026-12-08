@@ -95,7 +95,7 @@ The day is a picture first and numbers second. `Ring` (`src/ui/ring.tsx`) is dra
 - **The week** is seven rings about 30 pt across under their weekday letters: a cleared day a full Fern ring, a protected day its date ringed on the Fern tint, today its own progress on an Ember track (`accentEdge`, which keeps the Fern fill at 3:1), and every other day its date, faint. Each is a button that opens its day; today's, already open, opens the month in the streak details. Each target is 44 pt, except under 375 pt wide, where the card cannot hold seven such columns and they are at least 36 pt wide.
 - **Under the week**, the run and the best ("12 days in a row · Best 21"), or the next step when no run is going: a broken run is never shown. A tap opens the streak details.
 - The day ring and the run are one VoiceOver element: "4 of 6 done, 2 to clear the day. 12 days in a row, best 21."
-- A ring opens settled and fills on `spring` only when its progress grows after a save. When that save clears the day, the ring closes first and the celebration follows. Under Reduce Motion both show their final state at once.
+- A ring opens settled and fills on `spring` only when its progress grows after a save. When that save clears the day, the ring closes first, stopping at full without a bounce, and the celebration starts when it says it has closed, not after a set time. Under Reduce Motion both show their final state at once.
 
 ## Charts
 

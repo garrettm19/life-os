@@ -61,7 +61,7 @@ import { HousekeepingLine } from '../ui/housekeeping-line';
 import { MonthCalendar } from '../ui/dot-calendar';
 import { dismissFinish, finishDismissed } from '../ui/finish-yesterday';
 import { MorningCaption, morningTrail } from '../ui/morning-trail';
-import { PressableScale, motion } from '../ui/motion';
+import { PressableScale } from '../ui/motion';
 import { useReducedMotion } from 'react-native-reanimated';
 import { DayNav, PinnedProgress } from '../ui/today-top';
 import { announce } from '../ui/announce';
@@ -272,18 +272,13 @@ export default function TodayScreen() {
     );
   }
   // The full celebration follows the same rule, for today only, and once per day once closed.
-  // The day ring completes first: the celebration waits for it, except under Reduce Motion, where
-  // the ring is already closed.
+  // The day ring completes first: the celebration waits for the ring to say it has closed, except
+  // under Reduce Motion, where it is already closed.
   const [closedParty, setClosedParty] = useState<string | null>(null);
   const partyDue = celebrated === date && isToday && inView && closedParty !== date;
   const reduced = useReducedMotion();
   const [ringClosed, setRingClosed] = useState<string | null>(null);
   if (ringClosed !== null && celebrated !== ringClosed) setRingClosed(null);
-  useEffect(() => {
-    if (!partyDue || reduced) return;
-    const timer = setTimeout(() => setRingClosed(date), motion.ringClose);
-    return () => clearTimeout(timer);
-  }, [partyDue, reduced, date]);
   const party = partyDue && (reduced || ringClosed === date);
   const week = useMemo(() => weekMarks(state, date, today), [state, date, today]);
   // State only changes after a save succeeds, so this never announces an unsaved clear. Loading saved
@@ -796,6 +791,7 @@ export default function TodayScreen() {
                 outcome={outcome}
                 protection={day.protection}
                 celebrate={celebrated === date}
+                onRingClosed={() => setRingClosed(date)}
                 onOpenStreak={() => setStreakOpen(true)}
                 onOpenDay={setDate}
                 finish={

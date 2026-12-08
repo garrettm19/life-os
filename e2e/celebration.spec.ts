@@ -119,27 +119,44 @@ test('Undo takes the clear back, and nothing celebrates a day that is not cleare
   await expect(page.getByTestId('celebration')).toHaveCount(0);
 });
 
-test('the day ring closes first, then the celebration plays', async ({ page }) => {
-  await open(page, almostCleared(), 'no-preference');
+test('the day ring closes first, then the celebration plays, even when frames are late', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await seed(page, almostCleared(), { clock: NINE });
+  // Once asked, each animation frame arrives 200 ms late, so the ring takes far longer to close.
+  await page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      frame((time) => {
+        if (!(window as Window & { lateFrames?: boolean }).lateFrames) callback(time);
+        else setTimeout(() => callback(performance.now()), 200);
+      });
+  });
+  await page.goto('/');
   await expect(oneToGo(page)).toBeVisible();
-  // Records when the ring first reads the day cleared, and when the celebration appears.
+  // Records how far each half of the day ring is drawn at the moment the celebration appears.
   await page.evaluate(() => {
-    const seen: { ring?: number; party?: number } = {};
-    (window as Window & { seen?: typeof seen }).seen = seen;
+    const seen: { arcs?: string[] } = {};
+    Object.assign(window, { seen, lateFrames: true });
     new MutationObserver(() => {
-      const ring = document.querySelector('[data-testid="day-ring"]');
-      if (ring?.getAttribute('aria-label')?.includes('day cleared'))
-        seen.ring ??= performance.now();
-      if (document.querySelector('[data-testid="celebration"]')) seen.party ??= performance.now();
-    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+      if (!document.querySelector('[data-testid="celebration"]')) return;
+      seen.arcs ??= [
+        ...document.querySelectorAll('[data-testid="day-ring"] [data-testid="ring-arc"]'),
+      ].map(
+        (half) =>
+          (half.firstElementChild!.firstElementChild!.firstElementChild as HTMLElement).style
+            .transform,
+      );
+    }).observe(document.body, { childList: true, subtree: true });
   });
   await page.getByRole('button', { name: /^Mark Morning done/ }).click();
   await expect(page.getByTestId('celebration')).toBeVisible();
-  const seen = await page.evaluate(
-    () => (window as Window & { seen?: { ring?: number; party?: number } }).seen!,
+  const arcs = await page.evaluate(
+    () => (window as Window & { seen?: { arcs?: string[] } }).seen!.arcs,
   );
-  // The spring takes about half a second; a timer may fire a few milliseconds early.
-  expect(seen.party! - seen.ring!).toBeGreaterThanOrEqual(500);
+  // Both halves turned all the way: the ring was closed before anything covered it.
+  expect(arcs).toEqual(['rotate(180deg)', 'rotate(180deg)']);
 });
 
 test('a day cleared on another page is not celebrated there, or when Today comes back', async ({
