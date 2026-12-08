@@ -15,7 +15,8 @@ const TAB_BUDGET = 3;
 /** The budget: the most switches Settings holds, folded sections included. */
 const SETTINGS_SWITCH_BUDGET = 1;
 
-const NINE = new Date(2026, 10, 9, 9);
+// 9:00 on Monday, November 9 in New York, whatever timezone the test runner is in.
+const NINE = new Date('2026-11-09T09:00:00-05:00');
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -50,6 +51,12 @@ async function openToday(page: Page, state: State) {
   await expect(page.getByTestId('today-list')).toBeVisible();
   await expect(page.getByRole('button', { name: /^More for today/ })).toBeVisible();
 }
+
+test('the seeded clock is Monday 9:00 in New York wherever the tests run', async ({ page }) => {
+  expect(NINE.toISOString()).toBe('2026-11-09T14:00:00.000Z');
+  await openToday(page, denseState());
+  expect(await page.evaluate(() => [new Date().getDay(), new Date().getHours()])).toEqual([1, 9]);
+});
 
 test('Today stays within its section budget', async ({ page }) => {
   await openToday(page, denseState());
