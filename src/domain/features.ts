@@ -79,6 +79,34 @@ export function canReplanDay(state: State, day: Day, from: number): boolean {
 }
 
 /**
+ * The program a career or study suggestion belongs to: the first of `ids`, in that order, with an
+ * active study routine or an active routine in a Career program. A suggestion never adds work to a
+ * paused program, even while the area is on because of a routine somewhere else.
+ */
+export function suggestionProgram(state: State, ids: string[]): string | undefined {
+  return ids.find((id) =>
+    state.programs.some(
+      (p) =>
+        p.id === id && p.routines.some((r) => active(r) && (!!r.study || p.group === 'Career')),
+    ),
+  );
+}
+
+/** The id of the block a suggestion adds to `date` for one program. */
+export function suggestionBlockId(date: string, programId: string): string {
+  return `${date}:proposal:${programId}`;
+}
+
+/**
+ * Whether `day` already holds the suggestion that may go to any of `ids`. A suggestion is added once
+ * a day, even when pausing a program has since moved it to another one.
+ */
+export function hasSuggestion(day: Day, ids: string[]): boolean {
+  const taken = new Set(ids.map((id) => suggestionBlockId(day.date, id)));
+  return day.blocks.some((b) => taken.has(b.id));
+}
+
+/**
  * The study and career lines for Progress: only routines that are in use, so a paused study routine
  * does not show its calendar beside an active career routine, nor the reverse. The areas stay
  * independent.

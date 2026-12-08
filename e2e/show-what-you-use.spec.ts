@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { demoState } from '../src/domain/demo';
 import { startFocus } from '../src/domain/focus';
 import { Program, Routine, State, emptyState } from '../src/domain/model';
-import { seed } from './support/storage';
+import { saved, seed } from './support/storage';
 import { openMore } from './support/today';
 
 // Only what you use: a synthetic plan of habits and a strength rotation shows three tabs and none of
@@ -101,6 +101,41 @@ test('reopening Week from a day opened out of it keeps one Week', async ({ page 
   await expect(week).toHaveCount(0);
 });
 
+/** Ctrl-clicks (Cmd on macOS) the Today tab, waits for the new tab to open, then closes it. */
+async function ctrlClickToday(page: Page) {
+  const opened = page.context().waitForEvent('page');
+  await page
+    .getByTestId('tab-bar')
+    .getByRole('link', { name: 'Today', exact: true })
+    .click({ modifiers: ['ControlOrMeta'] });
+  await (await opened).close();
+}
+
+test('Ctrl-clicking Today from Week leaves Week and Back in the original tab', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  const week = page.getByRole('heading', { name: 'This week', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(week).toBeVisible();
+  await ctrlClickToday(page);
+  await expect(week).toBeVisible();
+  await expect(back).toBeVisible();
+});
+
+// A day opened from Week sits on top of it in the same page, so there is a stack to lose.
+test('Ctrl-clicking Today keeps a day opened from Week in the original tab', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/week' });
+  const week = page.getByRole('heading', { name: 'This week', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await page.getByRole('link', { name: /^Wed, Nov 11.*Open day$/ }).click();
+  await expect(week).toHaveCount(0);
+  await ctrlClickToday(page);
+  await expect(page).toHaveURL(/date=2026-11-11/);
+  await expect(week).toHaveCount(0);
+  await back.click();
+  await expect(week).toBeVisible();
+});
+
 test('a day opened from Week has a Back control that returns to Week', async ({ page }) => {
   await seed(page, state(), { clock: NOW, route: '/' });
   const week = page.getByRole('heading', { name: 'This week', exact: true });
@@ -182,6 +217,87 @@ test('a configured commitment keeps Generate day for a checklist-only plan', asy
   await expect(page.getByRole('button', { name: 'Generate day', exact: true })).toBeVisible();
   // Nothing flexible to move yet, so Replan stays away.
   await expect(page.getByRole('button', { name: 'Replan', exact: true })).toHaveCount(0);
+});
+
+for (const studying of [true, false])
+  test(`a paused Career program gets no suggestion, with study ${studying ? 'active' : 'paused'}`, async ({
+    page,
+  }) => {
+    const base = state();
+    const pipeline: Program = {
+      id: 'career-pipeline',
+      title: 'Career pipeline',
+      group: 'Career',
+      goalIds: [],
+      routines: [routine('apply', 'Send an application', { enabled: false })],
+    };
+    const study: Program = {
+      id: 'study',
+      title: 'Interview study',
+      group: 'Career',
+      goalIds: [],
+      routines: [routine('drill', 'Practice problems', { enabled: studying })],
+    };
+    // An active Career routine in a program with no suggestion keeps the area on either way.
+    const other: Program = {
+      id: 'network',
+      title: 'Network',
+      group: 'Career',
+      goalIds: [],
+      routines: [routine('hello', 'Say hello')],
+    };
+    // A second suggestion, so the fold is there to open even when the career one is not.
+    const admin: Program = {
+      id: 'life-admin',
+      title: 'Life admin',
+      group: 'Daily',
+      goalIds: [],
+      routines: [routine('post', 'Open the post')],
+    };
+    const programs = [...base.programs, pipeline, study, other, admin];
+    await seed(page, { ...base, programs }, { clock: NOW, route: '/review' });
+    await page.getByRole('button', { name: /^Suggested extra tasks/ }).click();
+    await expect(page.getByRole('button', { name: 'Add Clear one admin task' })).toBeVisible();
+    await expect(page.getByText(/min · Career pipeline$/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add Review one target role' })).toHaveCount(
+      studying ? 1 : 0,
+    );
+    await expect(page.getByText(/min · Interview study$/)).toHaveCount(studying ? 1 : 0);
+  });
+
+test('a suggestion moved to another program is still added only once a day', async ({ page }) => {
+  const career = (id: string, title: string): Program => ({
+    id,
+    title,
+    group: 'Career',
+    goalIds: [],
+    routines: [routine(`${id}-routine`, `${title} routine`)],
+  });
+  const programs = [career('career-pipeline', 'Career pipeline'), career('study', 'Study')];
+  await seed(page, { ...state(), programs }, { clock: NOW, route: '/review' });
+  const fold = page.getByRole('button', { name: /^Suggested extra tasks/ });
+  const add = page.getByRole('button', { name: 'Add Review one target role' });
+  const added = async () =>
+    (await saved(page)).days['2026-11-09']?.blocks.filter(
+      (b) => b.title === 'Review one target role',
+    ) ?? [];
+  await fold.click();
+  await add.click();
+  await expect.poll(async () => (await added()).length).toBe(1);
+
+  // Pause the program that received it, so the same suggestion now belongs to the other one.
+  const before = await saved(page);
+  const paused = before.programs.map((p) =>
+    p.id === 'career-pipeline'
+      ? { ...p, routines: p.routines.map((r) => ({ ...r, enabled: false })) }
+      : p,
+  );
+  await seed(page, { ...before, programs: paused }, { route: '/review' });
+  await fold.click();
+  await expect(page.getByText(/min · Study$/)).toBeVisible();
+  await add.click();
+  await expect(page.getByText('This proposal is already in today’s plan.')).toBeVisible();
+  expect(await added()).toHaveLength(1);
 });
 
 test('adding a study routine in Programs brings the study card to Progress', async ({ page }) => {

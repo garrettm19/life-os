@@ -2,7 +2,12 @@ import { memo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { calendarDays, displayDate, localDate } from '../domain/model';
 import { withDay } from '../domain/data';
-import { careerLinesInUse } from '../domain/features';
+import {
+  careerLinesInUse,
+  hasSuggestion,
+  suggestionBlockId,
+  suggestionProgram,
+} from '../domain/features';
 import { currentPriority, formatMoney, sortedReviews } from '../domain/money';
 import { editBlock, findSlot, generateDay, makeBlock, unconfirmedFixed } from '../domain/planner';
 import { planKeep } from '../domain/rotation';
@@ -30,6 +35,8 @@ import { WeightSheet, WeightTarget } from './weight-sheet';
 
 const proposals = [
   {
+    // Career or study work: only a program with an active routine of that kind may take it.
+    career: true,
     programs: ['career-pipeline', 'study', 'interview-study', 'career-weekly'],
     title: 'Review one target role',
     minutes: 30,
@@ -108,12 +115,13 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
   const areas = useAreas();
   const candidates = proposals
     .map((proposal) => {
-      const program = matchProgram(proposal.programs, state.programs);
+      const program = proposal.career
+        ? suggestionProgram(state, proposal.programs)
+        : matchProgram(proposal.programs, state.programs);
       return program ? { ...proposal, program } : null;
     })
-    // A money or career suggestion belongs to an area; it waits until that area is in use.
+    // A money suggestion belongs to an area; it waits until that area is in use.
     .filter((p) => !p || p.programs[0] !== 'money' || areas.money)
-    .filter((p) => !p || p.programs[0] !== 'career-pipeline' || areas.career || areas.study)
     .filter((proposal): proposal is NonNullable<typeof proposal> => proposal !== null);
   const add = (proposal: (typeof candidates)[number]) =>
     void change((s) => {
@@ -121,9 +129,9 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
         day = generateDay(date, s.settings, s.programs, s.days[date], undefined, planKeep(s, date));
       if (day.blocks.some(unconfirmedFixed))
         throw new Error('Confirm meeting lengths before placing an extra task.');
-      const id = `${date}:proposal:${proposal.program}`;
-      if (day.blocks.some((b) => b.id === id))
+      if (hasSuggestion(day, proposal.programs))
         throw new Error('This proposal is already in today’s plan.');
+      const id = suggestionBlockId(date, proposal.program);
       const now = new Date(),
         from = Math.max(s.settings.wake, now.getHours() * 60 + now.getMinutes());
       const start = findSlot(day.blocks, proposal.minutes, from, s.settings.bedtime);

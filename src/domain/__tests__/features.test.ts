@@ -1,5 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
-import { areasInUse, canGenerateDay, canReplanDay, careerLinesInUse, type Area } from '../features';
+import {
+  areasInUse,
+  canGenerateDay,
+  canReplanDay,
+  careerLinesInUse,
+  hasSuggestion,
+  suggestionBlockId,
+  suggestionProgram,
+  type Area,
+} from '../features';
 import { demoState } from '../demo';
 import { focusEvidence } from '../focus-evidence';
 import { newCircuit } from '../intervals';
@@ -291,6 +300,78 @@ describe('areasInUse', () => {
       expect(ids(both(false, true))).toEqual(['apply']);
       expect(ids(both(false, false))).toEqual([]);
     });
+  });
+
+  describe('suggestionProgram', () => {
+    const IDS = ['career-pipeline', 'study'];
+    const STUDY = {
+      stages: [],
+      at: null,
+      reminders: { start: false, evening: null, stageEnd: false },
+    };
+    function plan(career: Partial<Routine>, study: Partial<Routine>): State {
+      const state = emptyState();
+      state.programs = [
+        {
+          id: 'study',
+          title: 'Study',
+          group: 'Daily',
+          goalIds: [],
+          routines: [routine('learn', { study: STUDY, ...study })],
+        },
+        {
+          id: 'career-pipeline',
+          title: 'Pipeline',
+          group: 'Career',
+          goalIds: [],
+          routines: [routine('apply', career)],
+        },
+      ];
+      return state;
+    }
+
+    it('takes the career program while its routine is active, in the order asked', () => {
+      expect(suggestionProgram(plan({}, {}), IDS)).toBe('career-pipeline');
+    });
+
+    it('falls back to the active study program when the career one is paused', () => {
+      expect(suggestionProgram(plan({ enabled: false }, {}), IDS)).toBe('study');
+      expect(suggestionProgram(plan({ bundledInto: 'learn' }, {}), IDS)).toBe('study');
+    });
+
+    it('offers none when neither is active', () => {
+      const state = plan({ enabled: false }, { enabled: false });
+      expect(suggestionProgram(state, IDS)).toBeUndefined();
+    });
+
+    it('does not take a program whose active routines are neither study nor career', () => {
+      const state = plan({ enabled: false }, { study: undefined });
+      expect(suggestionProgram(state, IDS)).toBeUndefined();
+    });
+  });
+
+  it('finds a suggestion already on the day under any of its programs', () => {
+    const date = '2026-11-09';
+    const block = {
+      id: suggestionBlockId(date, 'career-pipeline'),
+      title: 'Review one target role',
+      start: null,
+      duration: 30,
+      fixed: false,
+      routineId: null,
+      programId: 'career-pipeline',
+      status: 'planned' as const,
+      actualAt: null,
+      steps: [],
+      reason: null,
+    };
+    const day = { date, blocks: [block], revisions: [] };
+    expect(block.id).toBe('2026-11-09:proposal:career-pipeline');
+    expect(hasSuggestion(day, ['career-pipeline', 'study'])).toBe(true);
+    expect(hasSuggestion(day, ['study', 'career-pipeline'])).toBe(true);
+    // Another suggestion, or an empty day, does not count.
+    expect(hasSuggestion(day, ['money'])).toBe(false);
+    expect(hasSuggestion({ ...day, blocks: [] }, ['career-pipeline'])).toBe(false);
   });
 
   it('reads the Study tile streak from an active routine, not a paused one before it', () => {
