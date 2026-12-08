@@ -92,6 +92,20 @@ export function suggestionProgram(state: State, ids: string[]): string | undefin
   );
 }
 
+/** The id of the block a suggestion adds to `date` for one program. */
+export function suggestionBlockId(date: string, programId: string): string {
+  return `${date}:proposal:${programId}`;
+}
+
+/**
+ * Whether `day` already holds the suggestion that may go to any of `ids`. A suggestion is added once
+ * a day, even when pausing a program has since moved it to another one.
+ */
+export function hasSuggestion(day: Day, ids: string[]): boolean {
+  const taken = new Set(ids.map((id) => suggestionBlockId(day.date, id)));
+  return day.blocks.some((b) => taken.has(b.id));
+}
+
 /**
  * The study and career lines for Progress: only routines that are in use, so a paused study routine
  * does not show its calendar beside an active career routine, nor the reverse. The areas stay

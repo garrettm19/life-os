@@ -4,6 +4,8 @@ import {
   canGenerateDay,
   canReplanDay,
   careerLinesInUse,
+  hasSuggestion,
+  suggestionBlockId,
   suggestionProgram,
   type Area,
 } from '../features';
@@ -346,6 +348,30 @@ describe('areasInUse', () => {
       const state = plan({ enabled: false }, { study: undefined });
       expect(suggestionProgram(state, IDS)).toBeUndefined();
     });
+  });
+
+  it('finds a suggestion already on the day under any of its programs', () => {
+    const date = '2026-11-09';
+    const block = {
+      id: suggestionBlockId(date, 'career-pipeline'),
+      title: 'Review one target role',
+      start: null,
+      duration: 30,
+      fixed: false,
+      routineId: null,
+      programId: 'career-pipeline',
+      status: 'planned' as const,
+      actualAt: null,
+      steps: [],
+      reason: null,
+    };
+    const day = { date, blocks: [block], revisions: [] };
+    expect(block.id).toBe('2026-11-09:proposal:career-pipeline');
+    expect(hasSuggestion(day, ['career-pipeline', 'study'])).toBe(true);
+    expect(hasSuggestion(day, ['study', 'career-pipeline'])).toBe(true);
+    // Another suggestion, or an empty day, does not count.
+    expect(hasSuggestion(day, ['money'])).toBe(false);
+    expect(hasSuggestion({ ...day, blocks: [] }, ['career-pipeline'])).toBe(false);
   });
 
   it('reads the Study tile streak from an active routine, not a paused one before it', () => {

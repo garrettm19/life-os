@@ -2,7 +2,12 @@ import { memo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { calendarDays, displayDate, localDate } from '../domain/model';
 import { withDay } from '../domain/data';
-import { careerLinesInUse, suggestionProgram } from '../domain/features';
+import {
+  careerLinesInUse,
+  hasSuggestion,
+  suggestionBlockId,
+  suggestionProgram,
+} from '../domain/features';
 import { currentPriority, formatMoney, sortedReviews } from '../domain/money';
 import { editBlock, findSlot, generateDay, makeBlock, unconfirmedFixed } from '../domain/planner';
 import { planKeep } from '../domain/rotation';
@@ -124,9 +129,9 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
         day = generateDay(date, s.settings, s.programs, s.days[date], undefined, planKeep(s, date));
       if (day.blocks.some(unconfirmedFixed))
         throw new Error('Confirm meeting lengths before placing an extra task.');
-      const id = `${date}:proposal:${proposal.program}`;
-      if (day.blocks.some((b) => b.id === id))
+      if (hasSuggestion(day, proposal.programs))
         throw new Error('This proposal is already in today’s plan.');
+      const id = suggestionBlockId(date, proposal.program);
       const now = new Date(),
         from = Math.max(s.settings.wake, now.getHours() * 60 + now.getMinutes());
       const start = findSlot(day.blocks, proposal.minutes, from, s.settings.bedtime);

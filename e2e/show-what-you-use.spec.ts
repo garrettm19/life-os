@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { demoState } from '../src/domain/demo';
 import { startFocus } from '../src/domain/focus';
 import { Program, Routine, State, emptyState } from '../src/domain/model';
-import { seed } from './support/storage';
+import { saved, seed } from './support/storage';
 import { openMore } from './support/today';
 
 // Only what you use: a synthetic plan of habits and a strength rotation shows three tabs and none of
@@ -264,6 +264,41 @@ for (const studying of [true, false])
     );
     await expect(page.getByText(/min · Interview study$/)).toHaveCount(studying ? 1 : 0);
   });
+
+test('a suggestion moved to another program is still added only once a day', async ({ page }) => {
+  const career = (id: string, title: string): Program => ({
+    id,
+    title,
+    group: 'Career',
+    goalIds: [],
+    routines: [routine(`${id}-routine`, `${title} routine`)],
+  });
+  const programs = [career('career-pipeline', 'Career pipeline'), career('study', 'Study')];
+  await seed(page, { ...state(), programs }, { clock: NOW, route: '/review' });
+  const fold = page.getByRole('button', { name: /^Suggested extra tasks/ });
+  const add = page.getByRole('button', { name: 'Add Review one target role' });
+  const added = async () =>
+    (await saved(page)).days['2026-11-09']?.blocks.filter(
+      (b) => b.title === 'Review one target role',
+    ) ?? [];
+  await fold.click();
+  await add.click();
+  await expect.poll(async () => (await added()).length).toBe(1);
+
+  // Pause the program that received it, so the same suggestion now belongs to the other one.
+  const before = await saved(page);
+  const paused = before.programs.map((p) =>
+    p.id === 'career-pipeline'
+      ? { ...p, routines: p.routines.map((r) => ({ ...r, enabled: false })) }
+      : p,
+  );
+  await seed(page, { ...before, programs: paused }, { route: '/review' });
+  await fold.click();
+  await expect(page.getByText(/min · Study$/)).toBeVisible();
+  await add.click();
+  await expect(page.getByText('This proposal is already in today’s plan.')).toBeVisible();
+  expect(await added()).toHaveLength(1);
+});
 
 test('adding a study routine in Programs brings the study card to Progress', async ({ page }) => {
   await seed(page, state(), { clock: NOW, route: '/programs' });
