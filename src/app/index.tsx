@@ -142,7 +142,7 @@ const NO_LINKS: never[] = [];
 
 export default function TodayScreen() {
   const { state, change, ready } = useApp(),
-    params = useLocalSearchParams<{ date?: string }>();
+    params = useLocalSearchParams<{ date?: string; from?: string }>();
   const areas = useAreas();
   const reuseWeek = useReuseWeek();
   const [selection, setSelection] = useState<{
@@ -726,6 +726,9 @@ export default function TodayScreen() {
       titleLabel={!ready ? undefined : isToday ? `Today, ${longDate}` : longDate}
       wash={ready && isToday ? sunrise : undefined}
       fit
+      // A day opened from Week sits on top of it: Back returns there. Only once loaded, so the
+      // static web render matches.
+      back={ready && params.from === 'week' ? '/week' : false}
       top={
         isToday ? (
           // The date over the greeting; VoiceOver reads it with the title.

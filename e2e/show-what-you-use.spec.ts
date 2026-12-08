@@ -101,6 +101,24 @@ test('reopening Week from a day opened out of it keeps one Week', async ({ page 
   await expect(week).toHaveCount(0);
 });
 
+test('a day opened from Week has a Back control that returns to Week', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  const week = page.getByRole('heading', { name: 'This week', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  // A later day, and today itself, each opened from Week.
+  for (const row of [/^Wed, Nov 11.*Open day$/, /^Mon, Nov 9, today\..*Open day$/]) {
+    await page.getByRole('link', { name: row }).click();
+    await expect(week).toHaveCount(0);
+    await back.click();
+    await expect(week).toBeVisible();
+  }
+  // Back from Week reaches the first Today, which has Settings and nothing to go back to.
+  await back.click();
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(back).toHaveCount(0);
+});
+
 for (const paused of [false, true])
   test(`weekly focus evidence ${paused ? 'hides' : 'shows'} balances with money ${paused ? 'paused' : 'in use'}`, async ({
     page,

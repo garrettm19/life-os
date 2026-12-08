@@ -147,7 +147,8 @@ function AgendaRow({
   ];
   const lines = [...workouts, ...timed, ...quiet];
   return (
-    <Link href={{ pathname: '/', params: { date: day.date } }} asChild>
+    // `from` tells the day it opened on top of Week, so it offers Back to it.
+    <Link href={{ pathname: '/', params: { date: day.date, from: 'week' } }} asChild>
       <PressableScale
         accessibilityRole="link"
         accessibilityLabel={`${displayDate(day.date)}${on ? ', today' : ''}. ${stateWords(status)}. ${lines.join('. ')}${lines.length ? '. ' : ''}Open day`}
