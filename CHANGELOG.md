@@ -14,6 +14,7 @@ All notable changes to Life OS are recorded here. The format follows [Keep a Cha
 ### Fixed
 
 - Today no longer says the streak is held once a protected day has been cleared after all.
+- A lift best in the celebration now counts earlier lifts in either unit and from another plan, so it agrees with the workout's records. Records compare loads before rounding, include sets of a workout left unfinished that day, and are listed once per lift across units. The summary's next-time line follows the workout plan.
 
 ### Added
 

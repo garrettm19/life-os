@@ -77,14 +77,24 @@ describe('setRecord', () => {
   });
 
   it('compares pounds and kilograms after conversion', () => {
-    // 100 kg reads as 220.5 lb.
+    // 100 kg is 220.462 lb.
     const inPounds = training([session('2026-11-02', [set(100, 5)], { unit: 'kg' })]);
-    expect(record(inPounds, set(220.5, 5))).toEqual(NONE);
+    expect(record(inPounds, set(220.46, 5))).toEqual(NONE);
     expect(record(inPounds, set(221, 5))).toEqual({ heaviest: true, oneRepMax: true });
     // 225 lb reads as 102.1 kg, so 110 kg beats it and 100 kg does not.
     const inKilos = training([session('2026-11-02', [set(225, 5)])], 'kg');
     expect(record(inKilos, set(100, 5))).toEqual(NONE);
     expect(record(inKilos, set(110, 5)).heaviest).toBe(true);
+  });
+
+  it('compares the loads themselves, not the figures rounded for display', () => {
+    // 50 kg is 110.231 lb, which shows as 110.2.
+    const state = training([session('2026-11-02', [set(50, 5)], { unit: 'kg' })]);
+    expect(record(state, set(110.21, 5)).heaviest).toBe(false);
+    expect(record(state, set(110.24, 5)).heaviest).toBe(true);
+    // 100 lb is 45.359 kg, which shows as 45.4.
+    const inKilos = training([session('2026-11-02', [set(100, 5)])], 'kg');
+    expect(record(inKilos, set(45.38, 5)).heaviest).toBe(true);
   });
 
   it('never counts a bodyweight set, as the record or as the bar', () => {
@@ -148,6 +158,26 @@ describe('liveRecord', () => {
     // A set not done yet is no bar to beat.
     expect(kind([set(200, 8, false), set(190, 8)], 1)).toBe('heaviest');
   });
+
+  it('counts the sets of another workout left unfinished the same day', () => {
+    const left = {
+      ...session('2026-11-09', [set(200, 8), set(250, 8, false)], { status: 'active' }),
+      id: 'session:left',
+      occurrenceId: 'left',
+    };
+    const after = (logged: LoggedSet) => {
+      const state = now([logged]);
+      const both = { ...state, workoutSessions: [...state.workoutSessions, left] };
+      return liveRecord(both, NOW, 'upper-a', 0);
+    };
+    expect(after(set(190, 8))).toBeNull();
+    expect(after(set(205, 8))).toBe('heaviest');
+    // Another day's unfinished workout is still no bar.
+    const old = { ...left, date: '2026-11-08' };
+    const state = now([set(190, 8)]);
+    const both = { ...state, workoutSessions: [...state.workoutSessions, old] };
+    expect(liveRecord(both, NOW, 'upper-a', 0)).toBe('heaviest');
+  });
 });
 
 describe('an exercise planned twice in one workout', () => {
@@ -166,6 +196,24 @@ describe('an exercise planned twice in one workout', () => {
     const state = twice('active', [set(190, 3)]);
     expect(liveRecord(state, NOW, 'back-off', 0)).toBeNull();
     expect(liveRecord(state, NOW, 'upper-a', 0)).toBe('heaviest');
+  });
+
+  it('names one winner when the two blocks are in different units, as it was logged', () => {
+    const current = session('2026-11-09', [set(60, 8)], { unit: 'kg' });
+    current.exercises.push({
+      ...current.exercises[0],
+      exerciseId: 'back-off',
+      unit: 'lb',
+      sets: [set(110, 8)],
+    });
+    const state = {
+      ...trainingState(),
+      workoutSessions: [session('2026-11-02', [set(100, 8)]), current],
+    };
+    // 60 kg is 132.3 lb, so the 110 lb set is no second record.
+    expect(workoutSummary(state, NOW)!.records).toEqual([
+      { exercise: 'Bench press', kind: 'heaviest', load: 60, reps: 8, unit: 'kg' },
+    ]);
   });
 
   it('names the record once in the summary', () => {
@@ -243,6 +291,34 @@ describe('workoutSummary', () => {
     // 100 kg × 8 last time; 220.5 lb × 4 is half of it.
     const inKilos = session('2026-11-02', [set(100, 8)], { unit: 'kg' });
     expect(summary(finished([set(220.5, 4)], [inKilos])).volume!.change).toBe(-50);
+  });
+
+  it("aims next time at the plan's first exercise, not what stood in for it today", () => {
+    const today = session('2026-11-09', [set(70, 10)]);
+    today.exercises[0] = {
+      ...today.exercises[0],
+      exerciseId: 'dumbbell',
+      name: 'Dumbbell press',
+      substitutedFor: { exerciseId: 'upper-a', name: 'Bench press' },
+    };
+    const history = [session('2026-11-02', [set(185, 8)])];
+    const state = { ...trainingState(), workoutSessions: [...history, today] };
+    expect(summary(state).next).toBe('Bench press: try 185 × 8');
+    // With no history of the planned exercise, there is no target to give.
+    expect(summary({ ...state, workoutSessions: [today] }).next).toBeNull();
+  });
+
+  it('keeps that target when the first planned exercise was left unlogged', () => {
+    const today = session('2026-11-09', [set(185, 8, false)]);
+    today.exercises.push({
+      ...today.exercises[0],
+      exerciseId: 'upper-b',
+      name: 'Lat pulldown',
+      sets: [set(100, 10)],
+    });
+    const history = [session('2026-11-02', [set(180, 8)])];
+    const state = { ...trainingState(), workoutSessions: [...history, today] };
+    expect(summary(state).next).toBe('Bench press: try 180 × 8');
   });
 
   it('has no volume for a bodyweight workout, and no summary for one still open', () => {

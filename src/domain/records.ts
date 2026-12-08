@@ -45,6 +45,11 @@ export function fromGrams(grams: number, unit: WeightUnit): number {
   return Math.round((grams / GRAMS[unit]) * 10) / 10;
 }
 
+/** A weight read in another unit without any rounding: for comparing, never for showing. */
+export function exactWeight(value: number, from: WeightUnit, to: WeightUnit): number {
+  return from === to ? value : (value * GRAMS[from]) / GRAMS[to];
+}
+
 export function fail(message: string): never {
   throw new Error(`The saved data contains ${message}.`);
 }
