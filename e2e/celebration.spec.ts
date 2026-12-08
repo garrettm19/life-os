@@ -149,6 +149,7 @@ test('on a wide window the burst starts over the milestone figure, not the windo
   expect(new Set(burst.starts)).toEqual(new Set([burst.width / 2]));
   const figure = (await party.getByTestId('milestone-figure').boundingBox())!;
   expect(Math.abs(burst.middle - (figure.x + figure.width / 2))).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: 'test-results/celebration-milestone-wide.png' });
 });
 
 test('on a wide window the plain confetti falls inside the modal', async ({ page }) => {
