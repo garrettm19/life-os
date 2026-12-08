@@ -267,7 +267,7 @@ export function tradingLines(state: State, from: string, to: string, today = to)
   ];
 }
 
-function trainingLines(state: State, from: string, today: string): EvidenceLine[] {
+function trainingLines(state: State, from: string, today: string, weight: boolean): EvidenceLine[] {
   const sessions = completedSessions(state, from, today);
   const minutes = state.activitySessions
     .filter((a) => !a.study && a.date >= from && a.date <= today)
@@ -275,14 +275,15 @@ function trainingLines(state: State, from: string, today: string): EvidenceLine[
   return [
     { label: 'Workouts finished', value: sessions.length ? String(sessions.length) : NOT_YET },
     liftLine(state, from, today),
-    weightLine(state, from, today),
+    weight ? weightLine(state, from, today) : null,
     minutes ? { label: 'Cardio and activity', value: `${minutes} min recorded` } : null,
   ].filter((l): l is EvidenceLine => !!l);
 }
 
 /**
  * The evidence for a focus from `from` (its start by default) to `today`: its routines'
- * consistency, then the outcome records for its kind.
+ * consistency, then the outcome records for its kind. A screen passes `areasInUse` as `show`, so
+ * the money and body-weight records of an area not in use stay saved but unlisted.
  */
 export function focusEvidence(
   state: State,
@@ -290,6 +291,7 @@ export function focusEvidence(
   today: string,
   from = focus.startDate,
   to = today,
+  show: { money: boolean; weight: boolean } = { money: true, weight: true },
 ): EvidenceLine[] {
   const end = to > today ? today : to;
   const start = from > end ? end : from;
@@ -300,9 +302,9 @@ export function focusEvidence(
   const lines = routines.map((r) => consistency(state, r, start, today, end));
   if (focus.evidence === 'career')
     lines.push({ label: 'Skill checkpoints', value: comparisonLine(compareCheckpoints(state)) });
-  if (focus.evidence === 'money')
+  if (focus.evidence === 'money' && show.money)
     lines.push(...(['debt', 'savings'] as const).map((f) => moneyLine(state, f, start, end)));
-  if (focus.evidence === 'training') lines.push(...trainingLines(state, start, end));
+  if (focus.evidence === 'training') lines.push(...trainingLines(state, start, end, show.weight));
   if (focus.evidence === 'trading') lines.push(...tradingLines(state, start, end, today));
   return lines;
 }

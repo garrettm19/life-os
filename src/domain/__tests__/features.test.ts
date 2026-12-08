@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { areasInUse, canGenerateDay, canReplanDay, careerLinesInUse, type Area } from '../features';
 import { demoState } from '../demo';
+import { focusEvidence } from '../focus-evidence';
 import { newCircuit } from '../intervals';
 import { generateDay } from '../planner';
 import { Program, Routine, State, emptyState } from '../model';
@@ -217,6 +218,41 @@ describe('areasInUse', () => {
       expect(canGenerateDay(state, WEDNESDAY)).toBe(true);
       expect(canReplanDay(state, { date: WEDNESDAY, blocks: [], revisions: [] }, 0)).toBe(true);
     });
+  });
+
+  it('leaves money and weight records out of focus evidence for an area not in use', () => {
+    const state = demoState('2026-11-09');
+    const labels = (evidence: 'money' | 'training', on: boolean) =>
+      focusEvidence(
+        state,
+        {
+          id: 'f',
+          title: 'Focus',
+          goalId: null,
+          outcome: '',
+          evidence,
+          routineIds: [],
+          leadRoutineId: null,
+          cue: '',
+          baseline: '',
+          target: '',
+          startDate: '2026-10-01',
+          reviewDate: '2027-01-01',
+          status: 'active',
+          endedAt: null,
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+        '2026-11-09',
+        undefined,
+        undefined,
+        { money: on, weight: on },
+      ).map((line) => line.label);
+    expect(labels('money', true)).toEqual(['Debt', 'Savings']);
+    expect(labels('money', false)).toEqual([]);
+    expect(labels('training', true)).toContain('Body weight');
+    expect(labels('training', false)).not.toContain('Body weight');
+    expect(labels('training', false)).toContain('Workouts finished');
   });
 
   describe('careerLinesInUse', () => {

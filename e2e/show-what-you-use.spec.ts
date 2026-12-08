@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { demoState } from '../src/domain/demo';
+import { startFocus } from '../src/domain/focus';
 import { Program, Routine, State, emptyState } from '../src/domain/model';
 import { seed } from './support/storage';
 import { openMore } from './support/today';
@@ -98,6 +100,44 @@ test('reopening Week from a day opened out of it keeps one Week', async ({ page 
   await expect(page.getByRole('link', { name: 'This week', exact: true })).toBeVisible();
   await expect(week).toHaveCount(0);
 });
+
+for (const paused of [false, true])
+  test(`weekly focus evidence ${paused ? 'hides' : 'shows'} balances with money ${paused ? 'paused' : 'in use'}`, async ({
+    page,
+  }) => {
+    const demo = demoState('2026-11-09');
+    const focused = startFocus(
+      { ...demo, source: 'personal', focuses: [] },
+      {
+        title: 'Pay down debt',
+        goalId: null,
+        outcome: '',
+        evidence: 'money',
+        routineIds: [],
+        leadRoutineId: null,
+        cue: '',
+        baseline: '',
+        target: '',
+        reviewDate: '2027-02-07',
+      },
+      'focus',
+      NOW.toISOString(),
+    );
+    const programs = focused.programs.map((p) => ({
+      ...p,
+      routines: p.routines.map((r) =>
+        paused && r.capture === 'money' ? { ...r, enabled: false } : r,
+      ),
+    }));
+    await seed(page, { ...focused, programs }, { clock: NOW, route: '/review' });
+    // The review itself stays either way.
+    await expect(page.getByText('Focus · Pay down debt · last 7 days')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Review / })).toBeVisible();
+    for (const label of ['Debt', 'Savings'])
+      await expect(
+        page.getByTestId('course-correction').getByText(label, { exact: true }),
+      ).toHaveCount(paused ? 0 : 1);
+  });
 
 test('with only habits and a rotation, no optional area shows', async ({ page }) => {
   await seed(page, state(), { clock: NOW, route: '/review' });
