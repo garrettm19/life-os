@@ -33,7 +33,7 @@ export function WorkoutSummaryCard({ summary }: { summary: WorkoutSummary }) {
             backgroundColor: palette.bestTint,
           }}>
           {records.map((r) => (
-            <View accessible key={`${r.exercise}:${r.kind}`} style={{ gap: 2 }}>
+            <View accessible key={`${r.exercise}:${r.unit}:${r.kind}`} style={{ gap: 2 }}>
               <Text style={{ ...type.meta, color: palette.bestText }}>{RECORD_WORDS[r.kind]}</Text>
               <Text style={type.heading}>
                 {r.exercise} · {r.load} {r.unit} × {r.reps}

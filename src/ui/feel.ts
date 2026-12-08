@@ -4,7 +4,8 @@ import { Platform } from 'react-native';
 // Touch feedback for real progress only: a light tap when an objective is saved as done or a
 // trading cockpit step is saved, the success pattern when the day is cleared, two heavy taps
 // before it when that clear is a milestone, and a rising triple when a saved set is a lift record.
-// iOS turns haptics off with System Haptics; the browser preview has none. A failure is never shown: feedback is a nicety, not part of the record.
+// iOS turns haptics off with System Haptics; the browser preview has none. A failure is never
+// shown: feedback is a nicety, not part of the record.
 
 export function feelDone(): void {
   if (Platform.OS === 'web') return;
