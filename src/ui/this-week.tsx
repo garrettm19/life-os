@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { calendarDays, displayDate, localDate } from '../domain/model';
 import { withDay } from '../domain/data';
-import { careerLinesInUse } from '../domain/features';
+import { careerLinesInUse, suggestionProgram } from '../domain/features';
 import { currentPriority, formatMoney, sortedReviews } from '../domain/money';
 import { editBlock, findSlot, generateDay, makeBlock, unconfirmedFixed } from '../domain/planner';
 import { planKeep } from '../domain/rotation';
@@ -30,6 +30,8 @@ import { WeightSheet, WeightTarget } from './weight-sheet';
 
 const proposals = [
   {
+    // Career or study work: only a program with an active routine of that kind may take it.
+    career: true,
     programs: ['career-pipeline', 'study', 'interview-study', 'career-weekly'],
     title: 'Review one target role',
     minutes: 30,
@@ -108,12 +110,13 @@ export const ThisWeek = memo(function ThisWeek({ today }: { today: string }) {
   const areas = useAreas();
   const candidates = proposals
     .map((proposal) => {
-      const program = matchProgram(proposal.programs, state.programs);
+      const program = proposal.career
+        ? suggestionProgram(state, proposal.programs)
+        : matchProgram(proposal.programs, state.programs);
       return program ? { ...proposal, program } : null;
     })
-    // A money or career suggestion belongs to an area; it waits until that area is in use.
+    // A money suggestion belongs to an area; it waits until that area is in use.
     .filter((p) => !p || p.programs[0] !== 'money' || areas.money)
-    .filter((p) => !p || p.programs[0] !== 'career-pipeline' || areas.career || areas.study)
     .filter((proposal): proposal is NonNullable<typeof proposal> => proposal !== null);
   const add = (proposal: (typeof candidates)[number]) =>
     void change((s) => {
