@@ -374,6 +374,64 @@ export function setRecord(
   };
 }
 
+export type RecordKind = keyof SetRecord;
+
+/**
+ * The record a set just logged in this session is, if any: it must beat the finished sessions
+ * (`setRecord`) and every other set already done here, so repeating a record set is not a second
+ * record. A set that is both is the heaviest.
+ */
+export function liveRecord(
+  state: State,
+  sessionId: string,
+  exerciseName: string,
+  index: number,
+): RecordKind | null {
+  const exercise = state.workoutSessions
+    .find((s) => s.id === sessionId)
+    ?.exercises.find((e) => sameName(e.name, exerciseName));
+  const set = exercise?.sets[index];
+  if (!set) return null;
+  const record = setRecord(state, sessionId, exerciseName, set);
+  if (!record.heaviest && !record.oneRepMax) return null;
+  // A record set is weighted, or `setRecord` would have refused it.
+  const { load, reps } = set as { load: number; reps: number };
+  const others = exercise.sets.filter((_, i) => i !== index).filter(weighted);
+  if (record.heaviest && others.every((o) => load > o.load)) return 'heaviest';
+  const estimate = oneRepMax(load, reps);
+  if (record.oneRepMax && others.every((o) => estimate > oneRepMax(o.load, o.reps)))
+    return 'oneRepMax';
+  return null;
+}
+
+/** "185 × 8", "Bodyweight × 12", "8 reps" with no load, or a timed set's duration. */
+function targetText(
+  set: { reps: number | null; load: number | null; seconds?: number | null },
+  timed: boolean,
+): string | null {
+  if (timed) return set.seconds ? secondsText(set.seconds) : null;
+  if (set.load === null) return `${set.reps ?? 0} reps`;
+  return `${set.load === 0 ? 'Bodyweight' : set.load} × ${set.reps ?? 0}`;
+}
+
+/**
+ * Last time and the target for the next open set: what was done at that set last session, and what
+ * the set suggests now (`setSuggestion`, which one tap logs). Null with no earlier session, or once
+ * every set is done.
+ */
+export function exerciseTarget(
+  exercise: SessionExercise,
+  previous: LoggedSet[] | undefined,
+): { last: string; next: string } | null {
+  const index = exercise.sets.findIndex((s) => !s.done);
+  const before = previous?.[index] ?? previous?.at(-1);
+  if (index < 0 || !before) return null;
+  const timed = exercise.kind === 'time';
+  const last = targetText(before, timed);
+  const next = targetText(setSuggestion(exercise, previous, index), timed);
+  return last && next ? { last, next } : null;
+}
+
 /** Sessions completed in a date range (inclusive), by date. */
 export function completedSessions(state: State, from: string, to: string): WorkoutSession[] {
   return state.workoutSessions
