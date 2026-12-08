@@ -109,6 +109,7 @@ import { StudyRow } from '../ui/study-row';
 import { StudyPlanEditor } from '../ui/study-plan-editor';
 import { TomorrowPreview } from '../ui/tomorrow-preview';
 import { useAreas } from '../ui/use-areas';
+import { useReuseWeek } from '../ui/use-reuse-week';
 import { canGenerateDay, canReplanDay } from '../domain/features';
 import { useCircuitRuns, useStudyRuns } from '../ui/use-study-runs';
 import { loadStudyRun } from '../data/study-store';
@@ -143,6 +144,7 @@ export default function TodayScreen() {
   const { state, change, ready } = useApp(),
     params = useLocalSearchParams<{ date?: string }>();
   const areas = useAreas();
+  const reuseWeek = useReuseWeek();
   const [selection, setSelection] = useState<{
       base: string;
       date: string;
@@ -764,6 +766,7 @@ export default function TodayScreen() {
             }}>
             {isToday ? (
               <TodayHero
+                onWeek={reuseWeek}
                 progress={progress}
                 streak={streak}
                 week={week}

@@ -75,6 +75,30 @@ test('Week opens on top of Today and Back returns to it', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'This week', exact: true })).toHaveCount(0);
 });
 
+test('reopening Week from a day opened out of it keeps one Week', async ({ page }) => {
+  await seed(page, state(), { clock: NOW, route: '/' });
+  const copies = () =>
+    page.getByRole('heading', { name: 'This week', exact: true, includeHidden: true }).count();
+  const todayRow = page.getByRole('link', { name: /^Mon, Nov 9, today\..*Open day$/ });
+  const week = page.getByRole('heading', { name: 'This week', exact: true });
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  // Both ways into Week from the Today it opens: the week strip's link and tomorrow's preview.
+  await todayRow.click();
+  await page.getByRole('link', { name: 'This week', exact: true }).click();
+  await expect(week).toBeVisible();
+  expect(await copies()).toBe(1);
+  await todayRow.click();
+  await openMore(page);
+  await page.getByRole('button', { name: /^Tomorrow, Tue, Nov 10/ }).click();
+  await page.getByRole('link', { name: 'Open the week', exact: true }).click();
+  await expect(week).toBeVisible();
+  expect(await copies()).toBe(1);
+  // One Back leaves Week for the first Today.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'This week', exact: true })).toBeVisible();
+  await expect(week).toHaveCount(0);
+});
+
 test('with only habits and a rotation, no optional area shows', async ({ page }) => {
   await seed(page, state(), { clock: NOW, route: '/review' });
   await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();

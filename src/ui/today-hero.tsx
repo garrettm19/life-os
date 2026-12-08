@@ -10,6 +10,7 @@ import { Glyph } from './settings-icon';
 import { DayProgressBody } from './objective-board';
 import { WeekStrip, weekLabel } from './week-strip';
 import { depth, fonts, palette, radius, type, useWash } from './theme';
+import type { useReuseWeek } from './use-reuse-week';
 
 /** What the hero card leads with. */
 export type Lead = {
@@ -112,6 +113,7 @@ export function TodayHero({
   celebrate,
   onOpenStreak,
   finish,
+  onWeek,
 }: {
   progress: DayProgress;
   /** The Day Clear streak through today: an open today holds the run into it. */
@@ -128,6 +130,8 @@ export function TodayHero({
    * so it adds no row above the list.
    */
   finish?: { remaining: number; onOpen: () => void; onDismiss: () => void };
+  /** The screen's `useReuseWeek`, passed in so the card renders without a navigator. */
+  onWeek?: ReturnType<typeof useReuseWeek>;
 }) {
   const cleared = progress.cleared;
   const led = heroLead(streak, week, cleared);
@@ -241,7 +245,7 @@ export function TodayHero({
             </View>
           )}
         </View>
-        <Link href="/week" asChild accessibilityLabel="This week">
+        <Link href="/week" asChild accessibilityLabel="This week" onPress={onWeek}>
           <PressableScale
             accessibilityRole="link"
             style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
