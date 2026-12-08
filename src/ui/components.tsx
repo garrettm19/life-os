@@ -676,7 +676,10 @@ export function Page({
   compact = false,
   fit = false,
   wash,
+  testID,
 }: {
+  /** Names the scrolling content, so a browser test can find the page's main column. */
+  testID?: string;
   /** A long title (Today's greeting) steps down a size on a narrow phone, so it stays one line. */
   fit?: boolean;
   title: string;
@@ -815,6 +818,7 @@ export function Page({
           style={{ flex: 1 }}>
           <ScrollView
             ref={scrollerRef}
+            testID={testID}
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets={keyboardInsets}

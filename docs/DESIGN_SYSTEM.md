@@ -32,7 +32,7 @@ Life OS wins by staying calm and simple, and each added feature makes a screen a
 
 **A task that hits a limit folds or removes something. It does not raise the number.**
 
-A section is any block drawn directly in Today's main column: the hero card, the list card, a labelled section such as Needs a time, a single line. Each one is wrapped in `TodaySection` (`src/ui/today-section.tsx`), and the spec also fails on a block that is not.
+A section is any block drawn directly in Today's main column: the hero card, the list card, a labelled section such as Needs a time, a single line. Each one is wrapped in `TodaySection` (`src/ui/today-section.tsx`), and the spec also fails on a block that is not. Rest-day lines share one section however many rotations are resting.
 
 ## Tokens
 
